@@ -152,6 +152,7 @@ import { InmobiliariaPublicaLayout } from './pages/inmobiliaria/InmobiliariaPubl
 import { PropiedadesPublico } from './pages/inmobiliaria/PropiedadesPublico';
 import { PropiedadPublicoDetalle } from './pages/inmobiliaria/PropiedadPublicoDetalle';
 import { PropiedadesFavoritas } from './pages/inmobiliaria/PropiedadesFavoritas';
+import { InmobiliariaConfiguracion } from './pages/inmobiliaria/InmobiliariaConfiguracion';
 import { ProyectoDetalle } from './pages/ProyectoDetalle';
 import { ProyectoNuevo } from './pages/proyectos/ProyectoNuevo';
 import { ProyectoEditar } from './pages/proyectos/ProyectoEditar';
@@ -459,6 +460,7 @@ const RUTAS_ADMIN = [
           { path: '/contratos-propiedad', element: <Contratos /> },
           { path: '/contratos-propiedad/:id/administrar-alquiler', element: <ContratoAdministrarAlquiler /> },
           { path: '/alquileres', element: <CobrosAlquiler /> },
+          { path: '/inmobiliaria/configuracion', element: <InmobiliariaConfiguracion /> },
           { path: '/publicaciones-sociales', element: <PublicacionesSociales /> },
           { path: '/tienda-online/secciones', element: <TiendaOnlineSecciones /> },
           { path: '/tienda-online/secciones/nueva', element: <SeccionTiendaVer /> },

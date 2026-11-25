@@ -97,6 +97,7 @@ export const CONFIGURACION_HUB: CategoriaConfiguracionHub[] = [
     items: [
       { id: 'travel-config', etiqueta: 'Cuenta Duffel / Hotelbeds', ruta: '/travel-config', permisos: ['admin.configuracion'], modulo: 'travel' },
       { id: 'tienda-config', etiqueta: 'Dominio propio y branding', ruta: '/tienda-online/configuracion/identidad', permisos: ['admin.configuracion'], modulo: 'ecommerce' },
+      { id: 'inmobiliaria-config', etiqueta: 'Portal de Inmobiliaria', ruta: '/inmobiliaria/configuracion', permisos: ['admin.configuracion'], modulo: 'inmobiliaria' },
     ],
   },
 ];

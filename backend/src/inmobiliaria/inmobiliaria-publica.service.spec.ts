@@ -4,13 +4,18 @@ import * as resolverModule from './resolver-tenant-publico-inmobiliaria';
 
 describe('InmobiliariaPublicaService', () => {
   let service: InmobiliariaPublicaService;
-  let prisma: { propiedad: { findMany: jest.Mock; count: jest.Mock; findFirst: jest.Mock }; alertaBusquedaPropiedad: { create: jest.Mock } };
+  let prisma: {
+    propiedad: { findMany: jest.Mock; count: jest.Mock; findFirst: jest.Mock };
+    alertaBusquedaPropiedad: { create: jest.Mock };
+    configuracion: { findMany: jest.Mock };
+  };
   const TENANT = { id: 't1', nombre: 'Inmobiliaria Vega', logo: 'data:image/png;base64,xxx' };
 
   beforeEach(() => {
     prisma = {
       propiedad: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0), findFirst: jest.fn() },
       alertaBusquedaPropiedad: { create: jest.fn().mockResolvedValue({ id: 'al1' }) },
+      configuracion: { findMany: jest.fn().mockResolvedValue([]) },
     };
     jest.spyOn(resolverModule, 'resolverTenantPublicoInmobiliaria').mockResolvedValue(TENANT as never);
     service = new InmobiliariaPublicaService(prisma as never);
@@ -19,9 +24,47 @@ describe('InmobiliariaPublicaService', () => {
   afterEach(() => jest.restoreAllMocks());
 
   describe('config', () => {
-    it('devuelve nombre y logo del tenant ya resuelto', async () => {
+    it('sin personalización guardada, devuelve nombre/logo del tenant + plantilla y tema por defecto', async () => {
       const resultado = await service.config('vega');
-      expect(resultado).toEqual({ nombre: 'Inmobiliaria Vega', logo: TENANT.logo });
+      expect(resultado).toEqual({
+        nombre: 'Inmobiliaria Vega',
+        logo: TENANT.logo,
+        banner: undefined,
+        colorAcento: undefined,
+        whatsapp: undefined,
+        plantilla: 'CLASICA',
+        tema: {
+          colorAcento: null,
+          colorFondo: null,
+          colorSuperficie: null,
+          colorTexto: null,
+          fuenteDisplay: null,
+          fuenteBody: null,
+          tamanoFuente: 'MEDIANO',
+          radioTarjeta: 'SUAVE',
+          sombraTarjeta: true,
+          proporcionImagen: 'CUADRADA',
+        },
+        bannerAnuncio: { mensajes: [], intervaloSegundos: 5 },
+      });
+    });
+
+    it('un INMOBILIARIA_LOGO propio pisa el logo general del tenant', async () => {
+      prisma.configuracion.findMany.mockResolvedValue([{ clave: 'INMOBILIARIA_LOGO', valor: 'data:image/png;base64,propio' }]);
+      const resultado = await service.config('vega');
+      expect(resultado.logo).toBe('data:image/png;base64,propio');
+    });
+
+    it('una INMOBILIARIA_PLANTILLA inválida cae al default CLASICA', async () => {
+      prisma.configuracion.findMany.mockResolvedValue([{ clave: 'INMOBILIARIA_PLANTILLA', valor: 'NO_EXISTE' }]);
+      const resultado = await service.config('vega');
+      expect(resultado.plantilla).toBe('CLASICA');
+    });
+
+    it('una INMOBILIARIA_PLANTILLA válida se refleja', async () => {
+      prisma.configuracion.findMany.mockResolvedValue([{ clave: 'INMOBILIARIA_PLANTILLA', valor: 'LUJO' }]);
+      const resultado = await service.config('vega');
+      expect(resultado.plantilla).toBe('LUJO');
     });
   });
 
