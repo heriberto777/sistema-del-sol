@@ -1,56 +1,25 @@
-import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { ReactNode } from 'react';
+import { ModoPortalPublico, TemaPortalPublicoProvider, useTemaPortalPublico } from '../../portal-publico/TemaPortalPublicoContext';
 
-export type ModoTiendaTema = 'claro' | 'oscuro';
-
-interface TiendaTemaState {
-  modo: ModoTiendaTema;
-  alternar: () => void;
-}
-
-const TiendaTemaContext = createContext<TiendaTemaState | null>(null);
+/**
+ * Wrapper delgado sobre el contexto de tema COMPARTIDO
+ * (`portal-publico/TemaPortalPublicoContext`) — fija la clave de storage
+ * propia de la Tienda Online (`sol_tienda_tema`, la misma de siempre) y
+ * re-exporta con los mismos nombres que usaban las 17 plantillas, para no
+ * tener que tocar ninguna de ellas.
+ */
+export type ModoTiendaTema = ModoPortalPublico;
 
 // Clave propia — DELIBERADAMENTE separada de `sol_tema` (ThemeContext del
-// panel admin). Antes de esto, la tienda pública no tenía tema propio: las
-// páginas "shell" (Checkout/Login/Categoría/Productos/etc.) reaccionaban al
-// `dark` global del admin (mismo <html>), así que un comprador podía ver el
-// Home en la paleta de marca del tenant y el Checkout en "modo oscuro admin"
-// sin haber tocado nada — reportado como "salen selecciones en claro y
-// oscuro". Con clave propia, la preferencia de un comprador nunca se mezcla
-// con la del tenant-admin, ni viceversa.
+// panel admin) y de la clave de cualquier otro portal público (ver
+// `TemaPortalPublicoContext`). Antes de esto, la tienda pública no tenía
+// tema propio: las páginas "shell" reaccionaban al `dark` global del
+// admin — reportado como "salen selecciones en claro y oscuro".
 const CLAVE_STORAGE = 'sol_tienda_tema';
 
-function modoInicial(): ModoTiendaTema {
-  try {
-    const guardado = localStorage.getItem(CLAVE_STORAGE);
-    if (guardado === 'claro' || guardado === 'oscuro') return guardado;
-  } catch {
-    // localStorage puede no estar disponible (navegación privada) — cae a la preferencia del sistema.
-  }
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
-}
-
-/** Modo claro/oscuro de la tienda pública — provisto una sola vez en `TiendaLayout`, cubre las 7 rutas de tienda. */
+/** Provisto una sola vez en `TiendaLayout`, cubre las 7 rutas de tienda. */
 export function TiendaTemaProvider({ children }: { children: ReactNode }) {
-  const [modo, setModo] = useState<ModoTiendaTema>(modoInicial);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(CLAVE_STORAGE, modo);
-    } catch {
-      // Se pierde la persistencia entre visitas, no rompe la sesión actual.
-    }
-  }, [modo]);
-
-  const valor = useMemo<TiendaTemaState>(
-    () => ({ modo, alternar: () => setModo((m) => (m === 'claro' ? 'oscuro' : 'claro')) }),
-    [modo],
-  );
-
-  return <TiendaTemaContext.Provider value={valor}>{children}</TiendaTemaContext.Provider>;
+  return <TemaPortalPublicoProvider claveStorage={CLAVE_STORAGE}>{children}</TemaPortalPublicoProvider>;
 }
 
-export function useTiendaTema(): TiendaTemaState {
-  const ctx = useContext(TiendaTemaContext);
-  if (!ctx) throw new Error('useTiendaTema debe usarse dentro de TiendaTemaProvider (TiendaLayout)');
-  return ctx;
-}
+export const useTiendaTema = useTemaPortalPublico;
