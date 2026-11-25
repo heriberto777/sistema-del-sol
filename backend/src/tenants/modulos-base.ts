@@ -30,6 +30,10 @@ export const MODULOS_BASE: { clave: string; nombre: string }[] = [
   // abajo, mismo criterio que 'travel': es un plus que la plataforma
   // activa por tenant vía TenantModuloOverride, no algo bundleado.
   { clave: 'crm', nombre: 'CRM (plugin)' },
+  // Plugin de Vehículos (Fase 2 de "Tienda Online multi-vertical") —
+  // mismo criterio que 'travel'/'crm': plus fuera de todo PLAN_BASE, se
+  // activa puntual por tenant vía TenantModuloOverride.
+  { clave: 'vehiculos', nombre: 'Vehículos (plugin)' },
 ];
 
 export const PLANES_BASE: Record<string, { descripcion: string; modulos: string[] }> = {
