@@ -107,18 +107,21 @@ export function InmobiliariaConfigPanel() {
         <h3 className="mb-3 font-medium text-slate-900 dark:text-slate-100">Identidad</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <CampoImagen valor={logo} onChange={setLogo} label="Logo del portal" />
-          <FormField label="Color de acento">
-            <input type="color" value={colorAcento} onChange={(e) => setColorAcento(e.target.value)} className="h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700" />
-          </FormField>
-          <FormField label="WhatsApp de contacto (opcional)">
-            <input
-              type="text"
-              value={whatsapp}
-              onChange={(e) => setWhatsapp(e.target.value)}
-              placeholder="18095551234"
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            />
-          </FormField>
+          <FormField
+            id="inmobiliaria-color-acento"
+            label="Color de acento"
+            type="color"
+            value={colorAcento}
+            onChange={(e) => setColorAcento(e.target.value)}
+            className="h-10"
+          />
+          <FormField
+            id="inmobiliaria-whatsapp"
+            label="WhatsApp de contacto (opcional)"
+            value={whatsapp}
+            onChange={(e) => setWhatsapp(e.target.value)}
+            placeholder="18095551234"
+          />
         </div>
       </Card>
 

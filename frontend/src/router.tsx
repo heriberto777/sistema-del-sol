@@ -154,6 +154,13 @@ import { PropiedadesPublico } from './pages/inmobiliaria/PropiedadesPublico';
 import { PropiedadPublicoDetalle } from './pages/inmobiliaria/PropiedadPublicoDetalle';
 import { PropiedadesFavoritas } from './pages/inmobiliaria/PropiedadesFavoritas';
 import { InmobiliariaConfiguracion } from './pages/inmobiliaria/InmobiliariaConfiguracion';
+import { Vehiculos } from './pages/Vehiculos';
+import { VehiculoVer } from './pages/vehiculos/VehiculoVer';
+import { VehiculosConfiguracion } from './pages/vehiculos/VehiculosConfiguracion';
+import { VehiculosPublicaLayout } from './pages/vehiculos/VehiculosPublicaLayout';
+import { VehiculosPublico } from './pages/vehiculos/VehiculosPublico';
+import { VehiculoPublicoDetalle } from './pages/vehiculos/VehiculoPublicoDetalle';
+import { VehiculosFavoritos } from './pages/vehiculos/VehiculosFavoritos';
 import { ProyectoDetalle } from './pages/ProyectoDetalle';
 import { ProyectoNuevo } from './pages/proyectos/ProyectoNuevo';
 import { ProyectoEditar } from './pages/proyectos/ProyectoEditar';
@@ -302,6 +309,17 @@ const RUTAS_ADMIN = [
       { index: true, element: <PropiedadesPublico /> },
       { path: 'favoritos', element: <PropiedadesFavoritas /> },
       { path: ':propiedadId', element: <PropiedadPublicoDetalle /> },
+    ],
+  },
+  // Catálogo público del plugin Vehículos (Fase 2 de "Tienda Online
+  // multi-vertical") — sin AppLayout/auth, mismo criterio que /inmobiliaria/:subdominio arriba.
+  {
+    path: '/vehiculos/:subdominio',
+    element: <VehiculosPublicaLayout />,
+    children: [
+      { index: true, element: <VehiculosPublico /> },
+      { path: 'favoritos', element: <VehiculosFavoritos /> },
+      { path: ':vehiculoId', element: <VehiculoPublicoDetalle /> },
     ],
   },
   {
@@ -459,6 +477,10 @@ const RUTAS_ADMIN = [
           { path: '/propiedades', element: <Propiedades /> },
           { path: '/propiedades/nuevo', element: <PropiedadVer /> },
           { path: '/propiedades/:id', element: <PropiedadVer /> },
+          { path: '/vehiculos-admin', element: <Vehiculos /> },
+          { path: '/vehiculos-admin/nuevo', element: <VehiculoVer /> },
+          { path: '/vehiculos-admin/configuracion', element: <VehiculosConfiguracion /> },
+          { path: '/vehiculos-admin/:id', element: <VehiculoVer /> },
           { path: '/contratos-propiedad', element: <Contratos /> },
           { path: '/contratos-propiedad/:id/administrar-alquiler', element: <ContratoAdministrarAlquiler /> },
           { path: '/alquileres', element: <CobrosAlquiler /> },

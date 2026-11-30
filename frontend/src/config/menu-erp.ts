@@ -1,4 +1,4 @@
-import { BookOpen, Boxes, FolderKanban, Globe, HandCoins, Home, LayoutGrid, type LucideIcon, Megaphone, Plane, Receipt, ShieldCheck, ShoppingBag, Target, Users } from 'lucide-react';
+import { BookOpen, Boxes, Car, FolderKanban, Globe, HandCoins, Home, LayoutGrid, type LucideIcon, Megaphone, Plane, Receipt, ShieldCheck, ShoppingBag, Target, Users } from 'lucide-react';
 
 export type CategoriaErp = 'catalogos' | 'transacciones' | 'consultas' | 'reportes' | 'configuracion';
 
@@ -435,6 +435,19 @@ export const DOMINIOS_MENU: DominioMenu[] = [
       { categoria: 'consultas', items: [] },
       // Benchmark 2026-11-11 — ya vive en el hub central (/reportes, categoría "Módulos activables").
       { categoria: 'reportes', items: [] },
+      { categoria: 'configuracion', items: [] },
+    ],
+  },
+  {
+    id: 'vehiculos',
+    etiqueta: 'Vehículos',
+    icono: Car,
+    categorias: [
+      { categoria: 'catalogos', items: [{ id: 'vehiculos-admin', etiqueta: 'Vehículos', ruta: '/vehiculos-admin', permisos: ['vehiculos.ver'], modulo: 'vehiculos' }] },
+      { categoria: 'transacciones', items: [] },
+      { categoria: 'consultas', items: [] },
+      { categoria: 'reportes', items: [] },
+      // La personalización del portal vive en el hub central (/configuracion), mismo criterio que Inmobiliaria/Tienda Online.
       { categoria: 'configuracion', items: [] },
     ],
   },
