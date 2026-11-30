@@ -44,6 +44,11 @@ export const PLANTILLAS_TIENDA = [
   'BAZAR',
   'VITRINA',
   'SOLMARKET',
+  // Fase 3 de "Tienda Online multi-vertical" — genéricas, para cualquier
+  // vertical no contemplado por un plugin propio (reusan Producto tal
+  // cual, sin modelo de datos nuevo).
+  'FLEXIBLE',
+  'MENU',
 ] as const;
 export type PlantillaTienda = (typeof PLANTILLAS_TIENDA)[number];
 
