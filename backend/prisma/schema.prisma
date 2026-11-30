@@ -155,6 +155,7 @@ model Tenant {
   sesionesTrabajoTarea       SesionTrabajoTarea[]
   publicacionesSociales      PublicacionSocial[]
   propiedades                Propiedad[]
+  vehiculos                  Vehiculo[]
   contratosPropiedad         ContratoPropiedad[]
   alertasBusquedaPropiedad   AlertaBusquedaPropiedad[]
   cobrosAlquiler             CobroAlquiler[]
@@ -2087,6 +2088,7 @@ model Empleado {
   sesionesTrabajoTarea         SesionTrabajoTarea[]
   propiedadesAsignadas         Propiedad[]
   contratosPropiedadComoAgente ContratoPropiedad[]
+  vehiculosAsignados           Vehiculo[]
 
   @@unique([tenantId, cedula])
   @@map("empleados")
@@ -5285,6 +5287,109 @@ model ImagenPropiedad {
   createdAt   DateTime  @default(now())
 
   @@map("imagenes_propiedad")
+}
+
+// Plugin Vehículos (plan "Tienda Online multi-vertical", Fase 2) — mismo
+// patrón que Inmobiliaria: modelo propio y paralelo, sin reutilizar
+// Producto (las specs de un vehículo no son "atributos de variante para
+// SKU", son campos de negocio propios).
+enum TipoVehiculo {
+  AUTOMOVIL
+  SUV
+  PICKUP
+  VAN
+  MOTOCICLETA
+  CAMION
+  BUS
+}
+
+enum CondicionVehiculo {
+  NUEVO
+  USADO
+}
+
+enum TransmisionVehiculo {
+  MANUAL
+  AUTOMATICA
+}
+
+enum CombustibleVehiculo {
+  GASOLINA
+  DIESEL
+  HIBRIDO
+  ELECTRICO
+  GAS
+}
+
+enum EstadoVehiculo {
+  ACTIVO
+  PAUSADO
+  RESERVADO
+  VENDIDO
+}
+
+model Vehiculo {
+  id              String              @id @default(uuid())
+  tenantId        String
+  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  codigo          String
+  // Ej. "Toyota Corolla 2022 XLE" — título libre para el portal, separado
+  // de marca/modelo/año (que sí se usan para filtrar), mismo criterio que
+  // Propiedad.titulo vs. Propiedad.tipo/operacion.
+  titulo          String
+  marca           String
+  modelo          String
+  anio            Int
+  tipo            TipoVehiculo
+  condicion       CondicionVehiculo
+  transmision     TransmisionVehiculo
+  combustible     CombustibleVehiculo
+  // Null si es NUEVO — un vehículo nuevo no tiene kilometraje real todavía.
+  kilometraje     Int?
+  color           String?
+  // Opcionales — dato legal (matrícula/VIN), sin validar formato a
+  // propósito (varía por tipo de vehículo y no es el foco de esta fase).
+  placa           String?
+  chasis          String?
+  estado          EstadoVehiculo      @default(ACTIVO)
+  precio          Decimal             @db.Decimal(14, 2)
+  moneda          String              @default("USD")
+  ubicacion       String
+  descripcion     String?             @db.Text
+  // Lista libre (ej. "Aire acondicionado", "Cámara de reversa") — mismo
+  // criterio que Propiedad.amenidades, sin catálogo aparte en esta fase.
+  caracteristicas String[]
+  // Empleado (agente) responsable — SetNull: borrar el empleado no debe
+  // borrar el listado, solo desasignarlo (mismo criterio que Propiedad).
+  agenteId        String?
+  agente          Empleado?           @relation(fields: [agenteId], references: [id], onDelete: SetNull)
+  // Opt-in manual — sección "Destacados" del portal público, igual
+  // criterio que Producto.destacado.
+  destacado       Boolean             @default(false)
+  // Opt-out — igual criterio que Producto.visibleEnTienda: visible por
+  // defecto, se apaga puntualmente sin tocar `estado`.
+  visibleEnPortal Boolean             @default(true)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  imagenes ImagenVehiculo[]
+
+  @@unique([tenantId, codigo])
+  @@map("vehiculos")
+}
+
+/// Galería de fotos de un Vehículo — mismo patrón que ImagenPropiedad:
+/// hija sin tenantId propio, su aislamiento depende de llegar siempre vía
+/// un Vehiculo ya resuelto contra el tenant.
+model ImagenVehiculo {
+  id         String   @id @default(uuid())
+  vehiculoId String
+  vehiculo   Vehiculo @relation(fields: [vehiculoId], references: [id], onDelete: Cascade)
+  imagen     String   @db.Text
+  orden      Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@map("imagenes_vehiculo")
 }
 
 enum EstadoContratoPropiedad {

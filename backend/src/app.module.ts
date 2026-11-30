@@ -70,6 +70,7 @@ import { ComentariosDocumentoModule } from './comentarios-documento/comentarios-
 import { ReportesTenantModule } from './reportes-tenant/reportes-tenant.module';
 import { ProyectosModule } from './proyectos/proyectos.module';
 import { InmobiliariaModule } from './inmobiliaria/inmobiliaria.module';
+import { VehiculosModule } from './vehiculos/vehiculos.module';
 import { TareasPersonalesModule } from './tareas-personales/tareas-personales.module';
 import { CategoriasIncentivoModule } from './categorias-incentivo/categorias-incentivo.module';
 import { TravelModule } from './travel/travel.module';
@@ -193,6 +194,7 @@ import { TenantMiddleware } from './common/middleware/tenant.middleware';
     ReportesTenantModule,
     ProyectosModule,
     InmobiliariaModule,
+    VehiculosModule,
     TareasPersonalesModule,
     CategoriasIncentivoModule,
     TravelModule,
