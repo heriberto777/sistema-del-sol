@@ -57,6 +57,19 @@ export class ClientesController {
     return this.clientesService.importar(dto, user.tenantId);
   }
 
+  // Antes de ':id' por el mismo motivo que 'consumidor-final'/'exportar' arriba.
+  @Get('plantilla')
+  @Permissions('clientes.ver')
+  async plantilla(@Res() res: Response) {
+    const archivo = await this.clientesService.plantilla();
+    res.set({
+      'Content-Type': archivo.mimeType,
+      'Content-Disposition': `attachment; filename="${archivo.nombreArchivo}"`,
+      'Content-Length': archivo.buffer.length,
+    });
+    res.send(archivo.buffer);
+  }
+
   @Get(':id')
   @Permissions('clientes.ver')
   buscarPorId(@Param('id') id: string) {
