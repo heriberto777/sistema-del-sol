@@ -25,6 +25,11 @@ export class ListasPrecioRepository {
     return this.db.listaPrecio.findUniqueOrThrow({ where: { id } });
   }
 
+  /** Para resolver el nombre de lista de precio de una fila de importación de clientes — nombre exacto, nunca se crea desde el import (ver ClientesService.importarFila). */
+  buscarPorNombre(nombre: string) {
+    return this.db.listaPrecio.findFirst({ where: { nombre } });
+  }
+
   actualizar(id: string, dto: Partial<CrearListaPrecioDto>) {
     return this.db.listaPrecio.update({ where: { id }, data: dto });
   }

@@ -1,23 +1,39 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../lib/api-client';
 import { Button } from '../components/atoms/Button/Button';
 import { Card } from '../components/atoms/Card/Card';
+import { Modal } from '../components/molecules/Modal/Modal';
 import { SearchInput } from '../components/molecules/SearchInput/SearchInput';
 import { Paginacion } from '../components/molecules/Paginacion/Paginacion';
 import { EstadoVacio } from '../components/molecules/EstadoVacio/EstadoVacio';
 import { RowActionsMenu } from '../components/molecules/RowActionsMenu/RowActionsMenu';
 import { RequierePermiso } from '../components/organisms/RequierePermiso/RequierePermiso';
+import { ImportarClientesModal } from '../components/organisms/ImportarClientesModal/ImportarClientesModal';
 import type { Cliente } from '../components/molecules/FormularioCliente/FormularioCliente';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { descargarBlob } from '../lib/descargar-archivo';
 import { PaginaResultado } from '../types/pagina-resultado';
 
 export function Clientes() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [busqueda, setBusqueda] = useState('');
   const [pagina, setPagina] = useState(1);
+  const [modalImportarAbierto, setModalImportarAbierto] = useState(false);
+  const [exportando, setExportando] = useState(false);
   const busquedaDebounced = useDebouncedValue(busqueda);
+
+  async function exportarExcel() {
+    setExportando(true);
+    try {
+      const respuesta = await apiClient.get('/clientes/exportar', { responseType: 'blob' });
+      descargarBlob(respuesta.data, 'clientes.xlsx');
+    } finally {
+      setExportando(false);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -26,7 +42,15 @@ export function Clientes() {
           <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Clientes</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">Clientes a los que facturás.</p>
         </div>
-        <Button onClick={() => navigate('/clientes/nuevo')}>Nuevo contacto</Button>
+        <div className="flex gap-2">
+          <Button variante="secundario" disabled={exportando} onClick={exportarExcel}>
+            {exportando ? 'Generando…' : 'Exportar Excel'}
+          </Button>
+          <Button variante="secundario" onClick={() => setModalImportarAbierto(true)}>
+            Importar Excel
+          </Button>
+          <Button onClick={() => navigate('/clientes/nuevo')}>Nuevo contacto</Button>
+        </div>
       </div>
 
       <RequierePermiso permiso="clientes.ver">
@@ -41,6 +65,12 @@ export function Clientes() {
           onNuevo={() => navigate('/clientes/nuevo')}
         />
       </RequierePermiso>
+
+      {modalImportarAbierto && (
+        <Modal titulo="Importar clientes" ancho="xl" onClose={() => setModalImportarAbierto(false)}>
+          <ImportarClientesModal onImportado={() => queryClient.invalidateQueries({ queryKey: ['clientes'] })} />
+        </Modal>
+      )}
     </div>
   );
 }
