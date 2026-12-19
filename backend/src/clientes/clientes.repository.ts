@@ -60,6 +60,55 @@ export class ClientesRepository {
   }
 
   /**
+   * Trío de búsquedas para deduplicar en la importación masiva (Fase
+   * "cargador de clientes desde Excel") — `Cliente` no tiene ninguna
+   * columna `@unique`/`@@unique` (a diferencia de `Producto.codigo`), así
+   * que la resolución de "ya existe" es por prioridad explícita
+   * (rncCedula > email > teléfono), nunca por restricción de la base.
+   * Solo el PRIMER cliente que coincide cuenta — si hay varios con el
+   * mismo rncCedula/email/teléfono (posible hoy, nada lo impide), el
+   * import actualiza uno solo de forma determinística (el más antiguo).
+   */
+  buscarPorRncCedula(rncCedula: string) {
+    return this.db.cliente.findFirst({ where: { rncCedula }, orderBy: { createdAt: 'asc' }, select: CLIENTE_SELECT_COMPLETO });
+  }
+
+  buscarPorEmail(email: string) {
+    return this.db.cliente.findFirst({ where: { email }, orderBy: { createdAt: 'asc' }, select: CLIENTE_SELECT_COMPLETO });
+  }
+
+  buscarPorTelefono(telefono: string) {
+    return this.db.cliente.findFirst({ where: { telefono }, orderBy: { createdAt: 'asc' }, select: CLIENTE_SELECT_COMPLETO });
+  }
+
+  /** Export a Excel del catálogo completo (mismo patrón que ProductosRepository.exportarDatos) — sirve también de "plantilla" para el importador. */
+  exportarDatos() {
+    return this.db.cliente.findMany({
+      where: { activo: true },
+      orderBy: { nombre: 'asc' },
+      select: {
+        nombre: true,
+        tipo: true,
+        rncCedula: true,
+        email: true,
+        telefono: true,
+        direccion: true,
+        nombreContacto: true,
+        telefonoSecundario: true,
+        limiteCredito: true,
+        categoria: { select: { nombre: true } },
+        listaPrecio: { select: { nombre: true } },
+        terminoPago: { select: { nombre: true } },
+        plazoPagoDias: true,
+        comprobanteFiscalPorDefecto: true,
+        condicionPagoPorDefecto: true,
+        notificacionesEmailHabilitadas: true,
+        notificacionesWhatsappHabilitadas: true,
+      },
+    });
+  }
+
+  /**
    * Estado de cuenta — mismo universo que Cuentas por Cobrar
    * (`estado: 'EMITIDA'`, excluye BORRADOR/ANULADA) pero para TODOS los
    * tipos de factura de un cliente puntual, no solo CRÉDITO pendiente:

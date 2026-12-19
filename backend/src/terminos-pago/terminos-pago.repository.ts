@@ -25,6 +25,11 @@ export class TerminosPagoRepository {
     return this.db.terminoPago.findUniqueOrThrow({ where: { id } });
   }
 
+  /** Para resolver el nombre de término de pago de una fila de importación de clientes — nombre exacto, sin fuzzy match. */
+  buscarPorNombre(nombre: string) {
+    return this.db.terminoPago.findFirst({ where: { nombre } });
+  }
+
   actualizar(id: string, dto: Partial<CrearTerminoPagoDto>) {
     return this.db.terminoPago.update({ where: { id }, data: dto });
   }

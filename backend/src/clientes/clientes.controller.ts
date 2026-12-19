@@ -5,6 +5,7 @@ import { ClientesService } from './clientes.service';
 import { CrearClienteDto } from './dto/crear-cliente.dto';
 import { EstadoCuentaClienteQueryDto } from './dto/estado-cuenta-cliente-query.dto';
 import { EnviarEstadoCuentaDto } from './dto/enviar-estado-cuenta.dto';
+import { ImportarClientesDto } from './dto/importar-clientes.dto';
 import { Permissions } from '../common/decorators/permissions.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtPayloadUser } from '../common/types/authenticated-request';
@@ -35,6 +36,25 @@ export class ClientesController {
   @Permissions('clientes.ver')
   consumidorFinal() {
     return this.clientesService.buscarConsumidorFinal();
+  }
+
+  // Antes de ':id' por el mismo motivo que 'consumidor-final' arriba.
+  @Get('exportar')
+  @Permissions('clientes.ver')
+  async exportar(@Res() res: Response) {
+    const archivo = await this.clientesService.exportar();
+    res.set({
+      'Content-Type': archivo.mimeType,
+      'Content-Disposition': `attachment; filename="${archivo.nombreArchivo}"`,
+      'Content-Length': archivo.buffer.length,
+    });
+    res.send(archivo.buffer);
+  }
+
+  @Post('importar')
+  @Permissions('clientes.crear')
+  importar(@Body() dto: ImportarClientesDto, @CurrentUser() user: JwtPayloadUser) {
+    return this.clientesService.importar(dto, user.tenantId);
   }
 
   @Get(':id')

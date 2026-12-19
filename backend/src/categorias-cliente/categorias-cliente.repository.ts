@@ -25,6 +25,11 @@ export class CategoriasClienteRepository {
     return this.db.categoriaCliente.findUniqueOrThrow({ where: { id } });
   }
 
+  /** Para resolver el nombre de categoría de una fila de importación de clientes — nombre exacto, sin fuzzy match. */
+  buscarPorNombre(nombre: string) {
+    return this.db.categoriaCliente.findFirst({ where: { nombre } });
+  }
+
   actualizar(id: string, dto: Partial<CrearCategoriaClienteDto>) {
     return this.db.categoriaCliente.update({ where: { id }, data: dto });
   }

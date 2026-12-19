@@ -3,6 +3,7 @@ import { ClientesService } from './clientes.service';
 import { ClientesRepository } from './clientes.repository';
 import { ListasPrecioRepository } from '../listas-precio/listas-precio.repository';
 import { CategoriasClienteRepository } from '../categorias-cliente/categorias-cliente.repository';
+import { TerminosPagoRepository } from '../terminos-pago/terminos-pago.repository';
 import { EventBusService } from '../event-bus/event-bus.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailChannel } from '../notificaciones/canales/email.channel';
@@ -13,7 +14,22 @@ const CLIENTE = { id: 'c1', nombre: 'Constructora Rivas', rncCedula: '101-88231-
 
 describe('ClientesService', () => {
   let service: ClientesService;
-  let repository: jest.Mocked<Pick<ClientesRepository, 'buscarPorId' | 'buscarFacturasParaEstadoCuenta' | 'sumaPagosPorFacturas' | 'crear'>>;
+  let repository: jest.Mocked<
+    Pick<
+      ClientesRepository,
+      | 'buscarPorId'
+      | 'buscarFacturasParaEstadoCuenta'
+      | 'sumaPagosPorFacturas'
+      | 'crear'
+      | 'actualizar'
+      | 'buscarPorRncCedula'
+      | 'buscarPorEmail'
+      | 'buscarPorTelefono'
+    >
+  >;
+  let listasPrecioRepository: jest.Mocked<Pick<ListasPrecioRepository, 'buscarPorId' | 'buscarPorNombre'>>;
+  let categoriasClienteRepository: jest.Mocked<Pick<CategoriasClienteRepository, 'buscarPorId' | 'buscarPorNombre' | 'crear'>>;
+  let terminosPagoRepository: jest.Mocked<Pick<TerminosPagoRepository, 'buscarPorNombre' | 'crear'>>;
   let prisma: { tenant: { findUnique: jest.Mock }; configuracion: { findUnique: jest.Mock } };
   let emailChannel: jest.Mocked<Pick<EmailChannel, 'enviar'>>;
   let whatsAppChannel: jest.Mocked<Pick<WhatsAppChannel, 'enviar'>>;
@@ -25,7 +41,14 @@ describe('ClientesService', () => {
       buscarFacturasParaEstadoCuenta: jest.fn().mockResolvedValue([]),
       sumaPagosPorFacturas: jest.fn().mockResolvedValue([]),
       crear: jest.fn().mockResolvedValue(CLIENTE),
+      actualizar: jest.fn().mockResolvedValue(CLIENTE),
+      buscarPorRncCedula: jest.fn().mockResolvedValue(null),
+      buscarPorEmail: jest.fn().mockResolvedValue(null),
+      buscarPorTelefono: jest.fn().mockResolvedValue(null),
     };
+    listasPrecioRepository = { buscarPorId: jest.fn(), buscarPorNombre: jest.fn().mockResolvedValue(null) };
+    categoriasClienteRepository = { buscarPorId: jest.fn(), buscarPorNombre: jest.fn().mockResolvedValue(null), crear: jest.fn() };
+    terminosPagoRepository = { buscarPorNombre: jest.fn().mockResolvedValue(null), crear: jest.fn() };
     prisma = {
       tenant: { findUnique: jest.fn().mockResolvedValue({ logo: null, nombre: 'Ferretería Demo', rnc: null, direccion: null, telefono: null }) },
       configuracion: { findUnique: jest.fn().mockResolvedValue(null) },
@@ -35,8 +58,9 @@ describe('ClientesService', () => {
     configuracionesService = { buscarValor: jest.fn().mockResolvedValue('30') } as unknown as jest.Mocked<ConfiguracionesService>;
     service = new ClientesService(
       repository as unknown as ClientesRepository,
-      {} as ListasPrecioRepository,
-      {} as CategoriasClienteRepository,
+      listasPrecioRepository as unknown as ListasPrecioRepository,
+      categoriasClienteRepository as unknown as CategoriasClienteRepository,
+      terminosPagoRepository as unknown as TerminosPagoRepository,
       { emit: jest.fn() } as unknown as EventBusService,
       prisma as unknown as PrismaService,
       emailChannel as unknown as EmailChannel,
@@ -176,6 +200,109 @@ describe('ClientesService', () => {
       await expect(service.enviarEstadoCuenta('c1', 'tenant-1', { canal: 'WHATSAPP', destinatario: '+18095551234' })).rejects.toThrow(
         ServiceUnavailableException,
       );
+    });
+  });
+
+  describe('importar (cargador de clientes desde Excel)', () => {
+    it('sin coincidencia por rncCedula/email/teléfono, crea un cliente nuevo', async () => {
+      const resumen = await service.importar({ clientes: [{ nombre: 'Cliente Nuevo' } as never] }, 't1');
+
+      expect(resumen).toEqual({ creados: 1, actualizados: 0, errores: [] });
+      expect(repository.crear).toHaveBeenCalledWith(expect.objectContaining({ nombre: 'Cliente Nuevo', tipo: 'PERSONA_FISICA' }), 't1');
+      expect(repository.actualizar).not.toHaveBeenCalled();
+    });
+
+    it('con rncCedula coincidente, actualiza en vez de crear — máxima prioridad de dedup', async () => {
+      repository.buscarPorRncCedula.mockResolvedValue(CLIENTE as never);
+
+      const resumen = await service.importar({ clientes: [{ nombre: 'Constructora Rivas', rncCedula: '101-88231-4', email: 'otro@ejemplo.com' } as never] }, 't1');
+
+      expect(resumen).toEqual({ creados: 0, actualizados: 1, errores: [] });
+      expect(repository.actualizar).toHaveBeenCalledWith('c1', expect.objectContaining({ email: 'otro@ejemplo.com' }));
+      expect(repository.buscarPorEmail).not.toHaveBeenCalled();
+      expect(repository.crear).not.toHaveBeenCalled();
+    });
+
+    it('sin rncCedula en la fila, cae a buscar por email', async () => {
+      repository.buscarPorEmail.mockResolvedValue(CLIENTE as never);
+
+      const resumen = await service.importar({ clientes: [{ nombre: 'Constructora Rivas', email: 'rivas@ejemplo.com' } as never] }, 't1');
+
+      expect(resumen.actualizados).toBe(1);
+      expect(repository.buscarPorEmail).toHaveBeenCalledWith('rivas@ejemplo.com');
+      expect(repository.actualizar).toHaveBeenCalledWith('c1', expect.anything());
+    });
+
+    it('sin rncCedula ni email en la fila, cae a buscar por teléfono', async () => {
+      repository.buscarPorTelefono.mockResolvedValue(CLIENTE as never);
+
+      const resumen = await service.importar({ clientes: [{ nombre: 'Constructora Rivas', telefono: '+18095551234' } as never] }, 't1');
+
+      expect(resumen.actualizados).toBe(1);
+      expect(repository.buscarPorTelefono).toHaveBeenCalledWith('+18095551234');
+    });
+
+    it('categoría por nombre: la crea si no existe todavía en el tenant', async () => {
+      categoriasClienteRepository.buscarPorNombre.mockResolvedValue(null);
+      categoriasClienteRepository.crear.mockResolvedValue({ id: 'cat-1' } as never);
+
+      await service.importar({ clientes: [{ nombre: 'Cliente X', categoria: 'Mayoristas' } as never] }, 't1');
+
+      expect(categoriasClienteRepository.crear).toHaveBeenCalledWith({ nombre: 'Mayoristas' }, 't1');
+      expect(repository.crear).toHaveBeenCalledWith(expect.objectContaining({ categoriaId: 'cat-1' }), 't1');
+    });
+
+    it('categoría por nombre: reusa la existente sin crear otra', async () => {
+      categoriasClienteRepository.buscarPorNombre.mockResolvedValue({ id: 'cat-existente' } as never);
+
+      await service.importar({ clientes: [{ nombre: 'Cliente X', categoria: 'Mayoristas' } as never] }, 't1');
+
+      expect(categoriasClienteRepository.crear).not.toHaveBeenCalled();
+      expect(repository.crear).toHaveBeenCalledWith(expect.objectContaining({ categoriaId: 'cat-existente' }), 't1');
+    });
+
+    it('término de pago por nombre: lo crea con los días de la misma fila si no existe', async () => {
+      terminosPagoRepository.buscarPorNombre.mockResolvedValue(null);
+      terminosPagoRepository.crear.mockResolvedValue({ id: 'tp-1' } as never);
+
+      await service.importar({ clientes: [{ nombre: 'Cliente X', terminoPago: '60 días', plazoPagoDias: 60 } as never] }, 't1');
+
+      expect(terminosPagoRepository.crear).toHaveBeenCalledWith({ nombre: '60 días', dias: 60 }, 't1');
+      expect(repository.crear).toHaveBeenCalledWith(expect.objectContaining({ terminoPagoId: 'tp-1' }), 't1');
+    });
+
+    it('término de pago por nombre: sin plazoPagoDias en la fila, lo crea con 30 días de default', async () => {
+      terminosPagoRepository.buscarPorNombre.mockResolvedValue(null);
+      terminosPagoRepository.crear.mockResolvedValue({ id: 'tp-1' } as never);
+
+      await service.importar({ clientes: [{ nombre: 'Cliente X', terminoPago: 'Nuevo término' } as never] }, 't1');
+
+      expect(terminosPagoRepository.crear).toHaveBeenCalledWith({ nombre: 'Nuevo término', dias: 30 }, 't1');
+    });
+
+    it('lista de precio por nombre: si no existe, la fila queda en error y NUNCA se crea', async () => {
+      listasPrecioRepository.buscarPorNombre.mockResolvedValue(null);
+
+      const resumen = await service.importar({ clientes: [{ nombre: 'Cliente X', listaPrecio: 'Mayorista 2026' } as never] }, 't1');
+
+      expect(resumen.creados).toBe(0);
+      expect(resumen.errores).toEqual([{ fila: 2, nombre: 'Cliente X', mensaje: expect.stringContaining('Mayorista 2026') }]);
+      expect(repository.crear).not.toHaveBeenCalled();
+    });
+
+    it('un error en una fila no aborta las demás — cada una cuenta aparte en el resumen', async () => {
+      listasPrecioRepository.buscarPorNombre.mockResolvedValue(null);
+
+      const resumen = await service.importar(
+        {
+          clientes: [{ nombre: 'Con error', listaPrecio: 'No existe' } as never, { nombre: 'Cliente OK' } as never],
+        },
+        't1',
+      );
+
+      expect(resumen.creados).toBe(1);
+      expect(resumen.errores).toHaveLength(1);
+      expect(resumen.errores[0]).toEqual({ fila: 2, nombre: 'Con error', mensaje: expect.any(String) });
     });
   });
 });

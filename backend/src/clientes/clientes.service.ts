@@ -2,10 +2,12 @@ import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ClientesRepository } from './clientes.repository';
 import { ListasPrecioRepository } from '../listas-precio/listas-precio.repository';
 import { CategoriasClienteRepository } from '../categorias-cliente/categorias-cliente.repository';
+import { TerminosPagoRepository } from '../terminos-pago/terminos-pago.repository';
 import { EventBusService } from '../event-bus/event-bus.service';
 import { EVENTOS } from '../event-bus/events';
 import { CrearClienteDto } from './dto/crear-cliente.dto';
 import { EnviarEstadoCuentaDto } from './dto/enviar-estado-cuenta.dto';
+import { ImportarClientesDto, FilaImportarClienteDto } from './dto/importar-clientes.dto';
 import { ListadoQueryDto } from '../common/dto/listado-query.dto';
 import { paginar } from '../common/types/pagina-resultado';
 import { PrismaService } from '../prisma/prisma.service';
@@ -16,6 +18,14 @@ import { generarEstadoCuentaPdf, LineaEstadoCuentaPdf } from '../common/pdf/esta
 import { construirEmailEstadoCuentaHtml } from './construir-email-estado-cuenta-html';
 import { ConfiguracionesService } from '../configuraciones/configuraciones.service';
 import { CONFIGURACIONES_BASE } from '../tenants/roles-base';
+import { generarExcel } from '../reportes/exportadores/excel-exportador';
+import type { ArchivoGenerado } from '../reportes/reportes.service';
+
+export interface ResumenImportacionClientes {
+  creados: number;
+  actualizados: number;
+  errores: { fila: number; nombre: string; mensaje: string }[];
+}
 
 export interface LineaEstadoCuenta {
   id: string;
@@ -44,6 +54,7 @@ export class ClientesService {
     private readonly clientesRepository: ClientesRepository,
     private readonly listasPrecioRepository: ListasPrecioRepository,
     private readonly categoriasClienteRepository: CategoriasClienteRepository,
+    private readonly terminosPagoRepository: TerminosPagoRepository,
     private readonly eventBus: EventBusService,
     private readonly prisma: PrismaService,
     private readonly emailChannel: EmailChannel,
@@ -222,5 +233,139 @@ export class ClientesService {
       );
     }
     return { enviado: true };
+  }
+
+  /** Cargador de clientes desde Excel — exporta el catálogo real y sirve también de plantilla (mismo criterio que ProductosService.exportar). */
+  async exportar(): Promise<ArchivoGenerado> {
+    const clientes = await this.clientesRepository.exportarDatos();
+    const filas = clientes.map((c) => ({
+      nombre: c.nombre,
+      tipo: c.tipo,
+      rncCedula: c.rncCedula ?? '',
+      email: c.email ?? '',
+      telefono: c.telefono ?? '',
+      direccion: c.direccion ?? '',
+      nombreContacto: c.nombreContacto ?? '',
+      telefonoSecundario: c.telefonoSecundario ?? '',
+      limiteCredito: Number(c.limiteCredito).toFixed(2),
+      categoria: c.categoria?.nombre ?? '',
+      listaPrecio: c.listaPrecio?.nombre ?? '',
+      terminoPago: c.terminoPago?.nombre ?? '',
+      plazoPagoDias: c.plazoPagoDias.toString(),
+      comprobanteFiscalPorDefecto: c.comprobanteFiscalPorDefecto ?? '',
+      condicionPagoPorDefecto: c.condicionPagoPorDefecto ?? '',
+      notificacionesEmailHabilitadas: c.notificacionesEmailHabilitadas ? 'SI' : 'NO',
+      notificacionesWhatsappHabilitadas: c.notificacionesWhatsappHabilitadas ? 'SI' : 'NO',
+    }));
+
+    const buffer = await generarExcel(
+      'Clientes',
+      [
+        { header: 'Nombre', key: 'nombre', width: 28 },
+        { header: 'Tipo', key: 'tipo' },
+        { header: 'RNC/Cédula', key: 'rncCedula', width: 16 },
+        { header: 'Email', key: 'email', width: 24 },
+        { header: 'Teléfono', key: 'telefono' },
+        { header: 'Dirección', key: 'direccion', width: 28 },
+        { header: 'Nombre de contacto', key: 'nombreContacto', width: 20 },
+        { header: 'Teléfono secundario', key: 'telefonoSecundario' },
+        { header: 'Límite de crédito', key: 'limiteCredito' },
+        { header: 'Categoría', key: 'categoria', width: 18 },
+        { header: 'Lista de precio', key: 'listaPrecio', width: 18 },
+        { header: 'Término de pago', key: 'terminoPago', width: 18 },
+        { header: 'Plazo de pago (días)', key: 'plazoPagoDias' },
+        { header: 'Comprobante fiscal', key: 'comprobanteFiscalPorDefecto', width: 18 },
+        { header: 'Condición de pago', key: 'condicionPagoPorDefecto', width: 16 },
+        { header: 'Notif. Email', key: 'notificacionesEmailHabilitadas' },
+        { header: 'Notif. WhatsApp', key: 'notificacionesWhatsappHabilitadas' },
+      ],
+      filas,
+    );
+    return {
+      buffer,
+      nombreArchivo: 'clientes.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    };
+  }
+
+  /**
+   * Cargador de clientes desde Excel — cada fila se procesa de forma
+   * independiente (un error en una no aborta las demás). A diferencia de
+   * Productos (upsert por `codigo`, clave única real), `Cliente` no tiene
+   * ninguna columna única — la resolución de "ya existe" es por
+   * prioridad explícita: RNC/Cédula primero, email después, teléfono al
+   * final; el primero que coincide con un cliente YA existente del
+   * tenant gana la actualización. Si ninguno coincide (o la fila no trae
+   * ninguno de los tres), se crea un cliente nuevo siempre — decisión
+   * explícita del usuario, no un default inventado.
+   */
+  async importar(dto: ImportarClientesDto, tenantId: string): Promise<ResumenImportacionClientes> {
+    const resumen: ResumenImportacionClientes = { creados: 0, actualizados: 0, errores: [] };
+
+    for (let i = 0; i < dto.clientes.length; i++) {
+      const fila = dto.clientes[i];
+      try {
+        await this.importarFila(fila, tenantId, resumen);
+      } catch (err) {
+        resumen.errores.push({ fila: i + 2, nombre: fila.nombre, mensaje: err instanceof Error ? err.message : 'Error desconocido' });
+      }
+    }
+
+    return resumen;
+  }
+
+  private async importarFila(fila: FilaImportarClienteDto, tenantId: string, resumen: ResumenImportacionClientes) {
+    let categoriaId: string | undefined;
+    if (fila.categoria) {
+      const existente = await this.categoriasClienteRepository.buscarPorNombre(fila.categoria);
+      categoriaId = existente ? existente.id : (await this.categoriasClienteRepository.crear({ nombre: fila.categoria }, tenantId)).id;
+    }
+
+    let listaPrecioId: string | undefined;
+    if (fila.listaPrecio) {
+      const existente = await this.listasPrecioRepository.buscarPorNombre(fila.listaPrecio);
+      if (!existente) throw new Error(`Lista de precio "${fila.listaPrecio}" no existe — creala primero en Precios → Listas de Precio`);
+      listaPrecioId = existente.id;
+    }
+
+    let terminoPagoId: string | undefined;
+    if (fila.terminoPago) {
+      const existente = await this.terminosPagoRepository.buscarPorNombre(fila.terminoPago);
+      terminoPagoId = existente
+        ? existente.id
+        : (await this.terminosPagoRepository.crear({ nombre: fila.terminoPago, dias: fila.plazoPagoDias ?? 30 }, tenantId)).id;
+    }
+
+    // Prioridad de dedup: rncCedula > email > teléfono — ver docstring de `importar`.
+    let existente = fila.rncCedula ? await this.clientesRepository.buscarPorRncCedula(fila.rncCedula) : null;
+    if (!existente && fila.email) existente = await this.clientesRepository.buscarPorEmail(fila.email);
+    if (!existente && fila.telefono) existente = await this.clientesRepository.buscarPorTelefono(fila.telefono);
+
+    const datosComunes = {
+      nombre: fila.nombre,
+      ...(fila.rncCedula !== undefined ? { rncCedula: fila.rncCedula } : {}),
+      ...(fila.email !== undefined ? { email: fila.email } : {}),
+      ...(fila.telefono !== undefined ? { telefono: fila.telefono } : {}),
+      ...(fila.direccion !== undefined ? { direccion: fila.direccion } : {}),
+      ...(fila.nombreContacto !== undefined ? { nombreContacto: fila.nombreContacto } : {}),
+      ...(fila.telefonoSecundario !== undefined ? { telefonoSecundario: fila.telefonoSecundario } : {}),
+      ...(fila.limiteCredito !== undefined ? { limiteCredito: fila.limiteCredito } : {}),
+      ...(categoriaId !== undefined ? { categoriaId } : {}),
+      ...(listaPrecioId !== undefined ? { listaPrecioId } : {}),
+      ...(terminoPagoId !== undefined ? { terminoPagoId } : {}),
+      ...(fila.plazoPagoDias !== undefined ? { plazoPagoDias: fila.plazoPagoDias } : {}),
+      ...(fila.comprobanteFiscalPorDefecto !== undefined ? { comprobanteFiscalPorDefecto: fila.comprobanteFiscalPorDefecto } : {}),
+      ...(fila.condicionPagoPorDefecto !== undefined ? { condicionPagoPorDefecto: fila.condicionPagoPorDefecto } : {}),
+      ...(fila.notificacionesEmailHabilitadas !== undefined ? { notificacionesEmailHabilitadas: fila.notificacionesEmailHabilitadas } : {}),
+      ...(fila.notificacionesWhatsappHabilitadas !== undefined ? { notificacionesWhatsappHabilitadas: fila.notificacionesWhatsappHabilitadas } : {}),
+    };
+
+    if (existente) {
+      await this.actualizar(existente.id, datosComunes);
+      resumen.actualizados++;
+    } else {
+      await this.crear({ tipo: fila.tipo ?? 'PERSONA_FISICA', ...datosComunes }, tenantId);
+      resumen.creados++;
+    }
   }
 }
