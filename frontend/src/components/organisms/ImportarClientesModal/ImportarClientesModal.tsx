@@ -6,6 +6,7 @@ import { Button } from '../../atoms/Button/Button';
 import { Badge } from '../../atoms/Badge/Badge';
 import { mensajeErrorApi } from '../../../lib/mensaje-error-api';
 import { parsearYValidarExcelClientes, FilaClienteImportada } from '../../../lib/importar-clientes-excel';
+import { descargarBlob } from '../../../lib/descargar-archivo';
 
 interface ResumenImportacion {
   creados: number;
@@ -27,6 +28,17 @@ export function ImportarClientesModal({ onImportado }: { onImportado: () => void
   const [filas, setFilas] = useState<FilaClienteImportada[] | null>(null);
   const [errorArchivo, setErrorArchivo] = useState<string | null>(null);
   const [resumen, setResumen] = useState<ResumenImportacion | null>(null);
+  const [descargandoPlantilla, setDescargandoPlantilla] = useState(false);
+
+  async function descargarPlantilla() {
+    setDescargandoPlantilla(true);
+    try {
+      const respuesta = await apiClient.get('/clientes/plantilla', { responseType: 'blob' });
+      descargarBlob(respuesta.data, 'plantilla-clientes.xlsx');
+    } finally {
+      setDescargandoPlantilla(false);
+    }
+  }
 
   async function elegirArchivo(e: React.ChangeEvent<HTMLInputElement>) {
     const archivo = e.target.files?.[0];
@@ -78,19 +90,16 @@ export function ImportarClientesModal({ onImportado }: { onImportado: () => void
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-500 dark:text-slate-400">
-        Subí un .xlsx con las mismas columnas que exporta "Exportar Excel": <strong>Nombre</strong> es la única
+        Descargá la plantilla o subí un .xlsx con las mismas columnas: <strong>Nombre</strong> es la única
         obligatoria. Si el RNC/Cédula, Email o Teléfono de una fila coincide con un cliente ya existente (en ese
         orden de prioridad), se actualiza en vez de crear uno nuevo. Categoría y Término de Pago se crean solos si el
         nombre todavía no existe; Lista de Precio debe existir de antemano.
       </p>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <input
-          type="file"
-          accept=".xlsx"
-          onChange={elegirArchivo}
-          className="block flex-1 text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-sol-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-sol-700 hover:file:bg-sol-100 dark:text-slate-300 dark:file:bg-sol-900/30 dark:file:text-sol-300"
-        />
+        <Button type="button" variante="secundario" disabled={descargandoPlantilla} onClick={descargarPlantilla}>
+          {descargandoPlantilla ? 'Generando…' : 'Descargar plantilla'}
+        </Button>
         <Link
           to="/auditoria/actividad?q=clientes%2Fimportar"
           target="_blank"
@@ -99,6 +108,13 @@ export function ImportarClientesModal({ onImportado }: { onImportado: () => void
           Ver importaciones anteriores →
         </Link>
       </div>
+
+      <input
+        type="file"
+        accept=".xlsx"
+        onChange={elegirArchivo}
+        className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-sol-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-sol-700 hover:file:bg-sol-100 dark:text-slate-300 dark:file:bg-sol-900/30 dark:file:text-sol-300"
+      />
 
       {errorArchivo && <p className="text-sm text-red-600">{errorArchivo}</p>}
 

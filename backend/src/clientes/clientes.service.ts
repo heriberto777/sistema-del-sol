@@ -27,6 +27,27 @@ export interface ResumenImportacionClientes {
   errores: { fila: number; nombre: string; mensaje: string }[];
 }
 
+/** Compartidas por exportar() y plantilla() — mismos encabezados que reconoce `COLUMNAS` en importar-clientes-excel.ts (frontend). */
+const COLUMNAS_CLIENTE = [
+  { header: 'Nombre', key: 'nombre', width: 28 },
+  { header: 'Tipo', key: 'tipo' },
+  { header: 'RNC/Cédula', key: 'rncCedula', width: 16 },
+  { header: 'Email', key: 'email', width: 24 },
+  { header: 'Teléfono', key: 'telefono' },
+  { header: 'Dirección', key: 'direccion', width: 28 },
+  { header: 'Nombre de contacto', key: 'nombreContacto', width: 20 },
+  { header: 'Teléfono secundario', key: 'telefonoSecundario' },
+  { header: 'Límite de crédito', key: 'limiteCredito' },
+  { header: 'Categoría', key: 'categoria', width: 18 },
+  { header: 'Lista de precio', key: 'listaPrecio', width: 18 },
+  { header: 'Término de pago', key: 'terminoPago', width: 18 },
+  { header: 'Plazo de pago (días)', key: 'plazoPagoDias' },
+  { header: 'Comprobante fiscal', key: 'comprobanteFiscalPorDefecto', width: 18 },
+  { header: 'Condición de pago', key: 'condicionPagoPorDefecto', width: 16 },
+  { header: 'Notif. Email', key: 'notificacionesEmailHabilitadas' },
+  { header: 'Notif. WhatsApp', key: 'notificacionesWhatsappHabilitadas' },
+];
+
 export interface LineaEstadoCuenta {
   id: string;
   numero: string | null;
@@ -258,32 +279,67 @@ export class ClientesService {
       notificacionesWhatsappHabilitadas: c.notificacionesWhatsappHabilitadas ? 'SI' : 'NO',
     }));
 
-    const buffer = await generarExcel(
-      'Clientes',
-      [
-        { header: 'Nombre', key: 'nombre', width: 28 },
-        { header: 'Tipo', key: 'tipo' },
-        { header: 'RNC/Cédula', key: 'rncCedula', width: 16 },
-        { header: 'Email', key: 'email', width: 24 },
-        { header: 'Teléfono', key: 'telefono' },
-        { header: 'Dirección', key: 'direccion', width: 28 },
-        { header: 'Nombre de contacto', key: 'nombreContacto', width: 20 },
-        { header: 'Teléfono secundario', key: 'telefonoSecundario' },
-        { header: 'Límite de crédito', key: 'limiteCredito' },
-        { header: 'Categoría', key: 'categoria', width: 18 },
-        { header: 'Lista de precio', key: 'listaPrecio', width: 18 },
-        { header: 'Término de pago', key: 'terminoPago', width: 18 },
-        { header: 'Plazo de pago (días)', key: 'plazoPagoDias' },
-        { header: 'Comprobante fiscal', key: 'comprobanteFiscalPorDefecto', width: 18 },
-        { header: 'Condición de pago', key: 'condicionPagoPorDefecto', width: 16 },
-        { header: 'Notif. Email', key: 'notificacionesEmailHabilitadas' },
-        { header: 'Notif. WhatsApp', key: 'notificacionesWhatsappHabilitadas' },
-      ],
-      filas,
-    );
+    const buffer = await generarExcel('Clientes', COLUMNAS_CLIENTE, filas);
     return {
       buffer,
       nombreArchivo: 'clientes.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    };
+  }
+
+  /**
+   * Plantilla de importación — mismas columnas que `exportar()`, pero con
+   * filas de ejemplo fijas (no datos reales del tenant) para ilustrar los
+   * valores válidos de los enums/catálogos. `listaPrecio` queda vacío en
+   * ambos ejemplos a propósito: a diferencia de Categoría/Término de Pago,
+   * nunca se auto-crea — un nombre de ejemplo ahí induciría a error.
+   */
+  async plantilla(): Promise<ArchivoGenerado> {
+    const filas = [
+      {
+        nombre: 'Juan Pérez',
+        tipo: 'PERSONA_FISICA',
+        rncCedula: '001-1234567-8',
+        email: 'juan.perez@ejemplo.com',
+        telefono: '809-555-0101',
+        direccion: 'Calle Principal #12, Santiago',
+        nombreContacto: '',
+        telefonoSecundario: '',
+        limiteCredito: '0.00',
+        categoria: 'Minorista',
+        listaPrecio: '',
+        terminoPago: 'Contado',
+        plazoPagoDias: '0',
+        comprobanteFiscalPorDefecto: 'CONSUMO',
+        condicionPagoPorDefecto: 'CONTADO',
+        notificacionesEmailHabilitadas: 'SI',
+        notificacionesWhatsappHabilitadas: 'SI',
+      },
+      {
+        nombre: 'Constructora Ejemplo SRL',
+        tipo: 'PERSONA_JURIDICA',
+        rncCedula: '101-88231-4',
+        email: 'contacto@constructoraejemplo.com',
+        telefono: '809-555-0202',
+        direccion: 'Av. Independencia #45, Santo Domingo',
+        nombreContacto: 'María Rodríguez',
+        telefonoSecundario: '809-555-0303',
+        limiteCredito: '50000.00',
+        categoria: 'Mayorista',
+        listaPrecio: '',
+        terminoPago: '30 días',
+        plazoPagoDias: '30',
+        comprobanteFiscalPorDefecto: 'CREDITO_FISCAL',
+        condicionPagoPorDefecto: 'CREDITO',
+        notificacionesEmailHabilitadas: 'SI',
+        notificacionesWhatsappHabilitadas: 'NO',
+      },
+    ];
+
+    const buffer = await generarExcel('Plantilla Clientes', COLUMNAS_CLIENTE, filas);
+    return {
+      buffer,
+      nombreArchivo: 'plantilla-clientes.xlsx',
       mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     };
   }
