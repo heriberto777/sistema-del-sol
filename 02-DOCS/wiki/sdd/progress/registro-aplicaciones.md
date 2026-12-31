@@ -143,3 +143,20 @@ pero no escrito en el spec) y resuelto. Respuestas horneadas en el cuerpo del sp
   Hay que anteponer `dotenv -e ../.env --` (igual que los scripts de Prisma)
   al levantar el backend fuera de `pnpm dev`/Docker.
 - decisión: ninguna pendiente.
+
+## T014 — 2026-12-31 (cierre)
+- status: complete
+- `pnpm lint`: 0 errores (121 warnings preexistentes en plantillas de tienda,
+  ajenos a esta feature).
+- `pnpm test` (backend, unitarios): 179 suites / 2369 tests, todos verdes.
+- `pnpm test:ui` (frontend, Vitest): el proyecto no tiene ningún archivo de
+  test de frontend (preexistente en todo el repo, no introducido por esta
+  feature) — Vitest sale con "No test files found". Reportado como
+  limitación preexistente, no como control fallido por esta feature.
+- `pnpm --filter ./backend test:e2e` (Postgres real vía docker-compose):
+  8 suites / 272 tests, todos verdes — incluye las 12 de
+  `plataforma-aplicaciones.e2e-spec.ts` y confirma cero regresión en el
+  resto del backend (los `ERROR` logueados en Contabilidad durante la
+  corrida son casos de prueba intencionales del propio diseño — nunca
+  bloquean la venta que los origina, ver CLAUDE.md).
+- decisión: ninguna pendiente. Todas las tareas T001-T014 completas.
