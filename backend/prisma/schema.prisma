@@ -5984,3 +5984,124 @@ model ReporteTenant {
 
   @@map("reportes_tenant")
 }
+
+/// Catálogo de aplicaciones propias del dueño de la plataforma (este SaaS
+/// y otras) — conexiones, objetos de BD, documentos y bitácora de
+/// cambios. Vive en Plataforma (super-admin), sin tenantId. Ningún campo
+/// de clasificación (stack, tipo de conexión, entorno, tipo de objeto,
+/// uso, tipo de documento, tipo de cambio) es un enum — todo texto libre
+/// a propósito (constitución 1.4): este módulo cataloga la variedad real
+/// del usuario, no una taxonomía cerrada de código.
+model Aplicacion {
+  id             String   @id @default(uuid())
+  nombre         String   @unique
+  descripcion    String?  @db.Text
+  repositorioUrl String?
+  stackTecnico   String?
+  activo         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  conexiones  AplicacionConexion[]
+  objetosBd   AplicacionObjetoBd[]
+  documentos  AplicacionDocumento[]
+  cambios     AplicacionCambio[]
+
+  @@map("aplicaciones")
+}
+
+model AplicacionConexion {
+  id              String     @id @default(uuid())
+  aplicacionId    String
+  aplicacion      Aplicacion @relation(fields: [aplicacionId], references: [id], onDelete: Cascade)
+  nombre          String
+  tipo            String
+  entorno         String
+  host            String?
+  variablesEntorno String[]
+  notas           String?    @db.Text
+  activo          Boolean    @default(true)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  // nullable a propósito: borrar esta conexión no borra su rastro en un
+  // cambio ya registrado — ver AplicacionCambioConexion.nombreConexionSnapshot
+  cambiosVinculados AplicacionCambioConexion[]
+
+  @@map("aplicacion_conexiones")
+}
+
+model AplicacionObjetoBd {
+  id           String     @id @default(uuid())
+  aplicacionId String
+  aplicacion   Aplicacion @relation(fields: [aplicacionId], references: [id], onDelete: Cascade)
+  nombre       String
+  tipo         String
+  uso          String
+  esquema      String?
+  descripcion  String?    @db.Text
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  cambiosVinculados AplicacionCambioObjetoBd[]
+
+  @@map("aplicacion_objetos_bd")
+}
+
+model AplicacionDocumento {
+  id           String     @id @default(uuid())
+  aplicacionId String
+  aplicacion   Aplicacion @relation(fields: [aplicacionId], references: [id], onDelete: Cascade)
+  titulo       String
+  tipo         String
+  url          String
+  notas        String?    @db.Text
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@map("aplicacion_documentos")
+}
+
+model AplicacionCambio {
+  id             String     @id @default(uuid())
+  aplicacionId   String
+  aplicacion     Aplicacion @relation(fields: [aplicacionId], references: [id], onDelete: Cascade)
+  version        String?
+  tipo           String
+  resumen        String
+  detalle        String?    @db.Text
+  notasRollback  String?    @db.Text
+  createdAt      DateTime   @default(now())
+
+  objetosBdTocados  AplicacionCambioObjetoBd[]
+  conexionesTocadas AplicacionCambioConexion[]
+
+  @@map("aplicacion_cambios")
+}
+
+/// Tabla de vínculo con snapshot: objetoBdId es nullable (SetNull) porque
+/// borrar el objeto de BD no debe borrar su rastro en un cambio ya
+/// registrado — nombreObjetoSnapshot conserva el nombre tal como era al
+/// vincularlo, igual criterio que una línea de factura fija el precio
+/// del momento.
+model AplicacionCambioObjetoBd {
+  id                   String              @id @default(uuid())
+  cambioId             String
+  cambio               AplicacionCambio    @relation(fields: [cambioId], references: [id], onDelete: Cascade)
+  objetoBdId           String?
+  objetoBd             AplicacionObjetoBd? @relation(fields: [objetoBdId], references: [id], onDelete: SetNull)
+  nombreObjetoSnapshot String
+
+  @@map("aplicacion_cambio_objetos_bd")
+}
+
+model AplicacionCambioConexion {
+  id                     String               @id @default(uuid())
+  cambioId               String
+  cambio                 AplicacionCambio     @relation(fields: [cambioId], references: [id], onDelete: Cascade)
+  conexionId             String?
+  conexion               AplicacionConexion?  @relation(fields: [conexionId], references: [id], onDelete: SetNull)
+  nombreConexionSnapshot String
+
+  @@map("aplicacion_cambio_conexiones")
+}
