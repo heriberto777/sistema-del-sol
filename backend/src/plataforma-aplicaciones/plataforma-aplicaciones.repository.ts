@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EstadoVerificacionConexion } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { AristaVinculo } from './cascada-vinculos.util';
 
 @Injectable()
 export class PlataformaAplicacionesRepository {
@@ -32,6 +33,8 @@ export class PlataformaAplicacionesRepository {
         conexiones: { orderBy: { nombre: 'asc' } },
         objetosBd: { orderBy: { nombre: 'asc' } },
         documentos: { orderBy: { createdAt: 'desc' } },
+        vinculosComoOrigen: { include: { destino: { select: { id: true, nombre: true } } }, orderBy: { createdAt: 'asc' } },
+        vinculosComoDestino: { include: { origen: { select: { id: true, nombre: true } } }, orderBy: { createdAt: 'asc' } },
       },
     });
   }
@@ -195,5 +198,48 @@ export class PlataformaAplicacionesRepository {
       }),
       this.prisma.aplicacionCambio.count({ where }),
     ]);
+  }
+
+  // ---------- Vinculo ----------
+
+  crearOActualizarVinculo(origenId: string, destinoId: string, nota: string | null) {
+    return this.prisma.aplicacionVinculo.upsert({
+      where: { origenId_destinoId: { origenId, destinoId } },
+      update: { nota },
+      create: { origenId, destinoId, nota },
+    });
+  }
+
+  buscarVinculoPorId(id: string) {
+    return this.prisma.aplicacionVinculo.findUnique({ where: { id } });
+  }
+
+  actualizarNotaVinculo(id: string, nota: string | null) {
+    return this.prisma.aplicacionVinculo.update({ where: { id }, data: { nota } });
+  }
+
+  eliminarVinculo(id: string) {
+    return this.prisma.aplicacionVinculo.delete({ where: { id } });
+  }
+
+  /**
+   * TODO el catálogo de vínculos, con nombres ya resueltos — volumen chico
+   * (catálogo de un solo dueño), traer todo y calcular la cascada en
+   * memoria es más simple que una CTE recursiva de Postgres.
+   */
+  async listarTodosLosVinculos(): Promise<AristaVinculo[]> {
+    const filas = await this.prisma.aplicacionVinculo.findMany({
+      include: {
+        origen: { select: { nombre: true } },
+        destino: { select: { nombre: true } },
+      },
+    });
+    return filas.map((fila) => ({
+      origenId: fila.origenId,
+      destinoId: fila.destinoId,
+      origenNombre: fila.origen.nombre,
+      destinoNombre: fila.destino.nombre,
+      nota: fila.nota,
+    }));
   }
 }
