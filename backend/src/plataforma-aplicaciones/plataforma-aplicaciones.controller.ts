@@ -10,6 +10,8 @@ import { ActualizarObjetoBdDto } from './dto/actualizar-objeto-bd.dto';
 import { CrearDocumentoDto } from './dto/crear-documento.dto';
 import { ActualizarDocumentoDto } from './dto/actualizar-documento.dto';
 import { RegistrarCambioDto } from './dto/registrar-cambio.dto';
+import { CrearVinculoDto } from './dto/crear-vinculo.dto';
+import { ActualizarVinculoDto } from './dto/actualizar-vinculo.dto';
 import { ListadoQueryDto } from '../common/dto/listado-query.dto';
 import { Public } from '../common/decorators/public.decorator';
 import { PlatformPermissions } from '../common/decorators/platform-permissions.decorator';
@@ -147,5 +149,31 @@ export class PlataformaAplicacionesController {
   @PlatformPermissions('platform.aplicaciones.gestionar')
   registrarCambio(@Param('id') id: string, @Body() dto: RegistrarCambioDto) {
     return this.service.registrarCambio(id, dto);
+  }
+
+  // ---------- Vínculos app-a-app ----------
+
+  @Post(':id/vinculos')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  crearVinculo(@Param('id') id: string, @Body() dto: CrearVinculoDto) {
+    return this.service.crearVinculo(id, dto);
+  }
+
+  @Patch(':id/vinculos/:vinculoId')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  actualizarVinculo(@Param('id') id: string, @Param('vinculoId') vinculoId: string, @Body() dto: ActualizarVinculoDto) {
+    return this.service.actualizarVinculo(id, vinculoId, dto);
+  }
+
+  @Delete(':id/vinculos/:vinculoId')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  eliminarVinculo(@Param('id') id: string, @Param('vinculoId') vinculoId: string) {
+    return this.service.eliminarVinculo(id, vinculoId);
+  }
+
+  @Get(':id/cascada')
+  @PlatformPermissions('platform.aplicaciones.ver')
+  obtenerCascada(@Param('id') id: string) {
+    return this.service.obtenerCascada(id);
   }
 }
