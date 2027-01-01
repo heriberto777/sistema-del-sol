@@ -169,3 +169,11 @@ pero no escrito en el spec) y resuelto. Respuestas horneadas en el cuerpo del sp
 - controles tras la fusion: `prisma validate`/`generate` OK, `pnpm build:all` limpio, `pnpm lint` 0 errores, tests unitarios 2411/2412 (ver hallazgo abajo), e2e 291/291 (9 suites, incluye reportes-tenant y plataforma-aplicaciones nuevos de ambos lados)
 - hallazgo incidental (no corregido, fuera de alcance): `backend/src/nomina/ausencias.service.spec.ts` → "crear VACACIONES rechaza con 400 si excede el balance disponible" falla con la fecha real del sistema (2026-12-31) porque `calcularBalanceVacaciones` (vacaciones.util.ts) usa `new Date()` sin mockear como default de `ahora`, y el test asume "años cumplidos" fijos calculados a una fecha de 2026-09-01. Confirmado preexistente: ultimo commit que toca ese archivo/servicio es `11c1c62`, anterior a esta feature y a los commits mergeados de main. No se corrige aqui — pertenece a nomina, sin relacion con registro-aplicaciones.
 - commit: 13a7335 (merge)
+
+## Fix del hallazgo incidental en nomina — 2027-01-01
+- status: complete
+- contexto: el CI de GitHub Actions (test:cov) confirmo en el runner real (fecha 2027-01-01) la falla ya anotada arriba en ausencias.service.spec.ts, bloqueando el check verde del PR
+- decision: usuario autorizo explicitamente arreglarlo en esta misma rama (no abrir PR aparte) via AskUserQuestion
+- fix: jest.useFakeTimers + setSystemTime fijando el reloj a 2026-09-01 (la fecha que el propio test ya asumia en su comentario), sin tocar vacaciones.util.ts ni la logica de negocio
+- controles: suite nomina 9/9, suite completa 185/185 suites - 2412/2412 tests verdes
+- commit: d62b2d7
