@@ -271,3 +271,20 @@ campo de texto libre para destinos externos.
 **Por qué:** confirmado explícitamente por el usuario vía `AskUserQuestion` durante
 `specify` ("Solo catálogo (recomendado)"); las dependencias a proveedores externos ya se
 documentan en `01-TOOLS/`, no hace falta duplicar ese dato aquí.
+
+## 2027-01-01 — aplicaciones-documentacion-vencida: aritmética de meses en UTC, no en hora local
+
+**Contexto:** `documento-desactualizado.util.spec.ts` falló en el primer `pnpm jest` con
+el caso "borde exacto" — `Date.prototype.setMonth()`/`getMonth()` operan en la hora LOCAL
+del proceso, no en UTC. Este entorno corre en `America/La_Paz` (UTC-4); un `documentoUpdatedAt`
+de Prisma es un instante UTC, así que sumarle/restarle meses con los métodos locales
+puede desplazar el resultado un día completo (o más, cerca de un cambio de mes) según la
+zona horaria del proceso que ejecuta el backend.
+
+**Decisión:** `documento-desactualizado.util.ts` usa `getUTCMonth()`/`setUTCMonth()` para
+calcular el límite de 6 meses, nunca los equivalentes en hora local.
+
+**Por qué:** el backend puede correr en cualquier zona horaria (este entorno ya prueba
+que no es UTC) — la aritmética de fechas sobre un instante debe ser determinista sin
+importar dónde corra el proceso. Bug real, encontrado por el propio test antes de
+comitear, no una corrección cosmética.
