@@ -35,6 +35,7 @@ export class PlataformaAplicacionesRepository {
         documentos: { orderBy: { createdAt: 'desc' } },
         vinculosComoOrigen: { include: { destino: { select: { id: true, nombre: true } } }, orderBy: { createdAt: 'asc' } },
         vinculosComoDestino: { include: { origen: { select: { id: true, nombre: true } } }, orderBy: { createdAt: 'asc' } },
+        cambios: { select: { createdAt: true } },
       },
     });
   }
