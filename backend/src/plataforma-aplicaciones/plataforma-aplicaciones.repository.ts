@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { EstadoVerificacionConexion } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -107,6 +108,18 @@ export class PlataformaAplicacionesRepository {
 
   eliminarConexion(id: string) {
     return this.prisma.aplicacionConexion.delete({ where: { id } });
+  }
+
+  /**
+   * La fecha la fija siempre aquí (new Date()), nunca recibida como
+   * parámetro — para que no se pueda registrar una fecha de verificación
+   * falseada desde una capa superior.
+   */
+  actualizarVerificacionConexion(id: string, data: { estado: EstadoVerificacionConexion; nota: string | null }) {
+    return this.prisma.aplicacionConexion.update({
+      where: { id },
+      data: { ultimaVerificacionEstado: data.estado, ultimaVerificacionNota: data.nota, ultimaVerificacionFecha: new Date() },
+    });
   }
 
   // ---------- ObjetoBd ----------
