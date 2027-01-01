@@ -1,6 +1,13 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { PlataformaAplicacionesService } from './plataforma-aplicaciones.service';
 import { PlataformaAplicacionesRepository } from './plataforma-aplicaciones.repository';
+import { verificarHost } from './conexion-healthcheck.util';
+
+// el health check de red real ya tiene su propia suite (con servidores locales
+// efímeros reales) en conexion-healthcheck.util.spec.ts — aquí se mockea como
+// frontera externa para probar solo la orquestación del service.
+jest.mock('./conexion-healthcheck.util');
+const verificarHostMock = verificarHost as jest.MockedFunction<typeof verificarHost>;
 
 describe('PlataformaAplicacionesService', () => {
   let service: PlataformaAplicacionesService;
@@ -18,6 +25,7 @@ describe('PlataformaAplicacionesService', () => {
       buscarConexionPorId: jest.fn(),
       actualizarConexion: jest.fn(),
       eliminarConexion: jest.fn(),
+      actualizarVerificacionConexion: jest.fn(),
       crearObjetoBd: jest.fn(),
       buscarObjetoBdPorId: jest.fn(),
       actualizarObjetoBd: jest.fn(),
@@ -100,6 +108,54 @@ describe('PlataformaAplicacionesService', () => {
       await service.actualizarConexion('a1', 'c1', { nombre: 'Nueva' });
 
       expect(repository.actualizarConexion).toHaveBeenCalledWith('c1', { nombre: 'Nueva' });
+    });
+  });
+
+  describe('verificarConexion', () => {
+    beforeEach(() => verificarHostMock.mockReset());
+
+    it('rechaza (400) si la conexión no tiene host, sin llamar al health check', async () => {
+      repository.buscarConexionPorId.mockResolvedValue({ id: 'c1', aplicacionId: 'a1', host: null } as never);
+
+      await expect(service.verificarConexion('a1', 'c1')).rejects.toThrow(BadRequestException);
+      expect(verificarHostMock).not.toHaveBeenCalled();
+      expect(repository.actualizarVerificacionConexion).not.toHaveBeenCalled();
+    });
+
+    it('rechaza (422) si el host no es verificable automáticamente, sin cambiar el estado guardado', async () => {
+      repository.buscarConexionPorId.mockResolvedValue({ id: 'c1', aplicacionId: 'a1', host: 'nombre-raro' } as never);
+      verificarHostMock.mockResolvedValue(null);
+
+      await expect(service.verificarConexion('a1', 'c1')).rejects.toThrow(UnprocessableEntityException);
+      expect(repository.actualizarVerificacionConexion).not.toHaveBeenCalled();
+    });
+
+    it('persiste OK cuando el health check automático responde', async () => {
+      repository.buscarConexionPorId.mockResolvedValue({ id: 'c1', aplicacionId: 'a1', host: 'http://x' } as never);
+      verificarHostMock.mockResolvedValue({ estado: 'OK', nota: null });
+      repository.actualizarVerificacionConexion.mockResolvedValue({ id: 'c1' } as never);
+
+      await service.verificarConexion('a1', 'c1');
+
+      expect(repository.actualizarVerificacionConexion).toHaveBeenCalledWith('c1', { estado: 'OK', nota: null });
+    });
+  });
+
+  describe('marcarConexionVerificadaManual', () => {
+    it('rechaza (404) si la conexión pertenece a OTRA aplicación', async () => {
+      repository.buscarConexionPorId.mockResolvedValue({ id: 'c1', aplicacionId: 'a-otra' } as never);
+
+      await expect(service.marcarConexionVerificadaManual('a1', 'c1')).rejects.toThrow(NotFoundException);
+      expect(repository.actualizarVerificacionConexion).not.toHaveBeenCalled();
+    });
+
+    it('persiste MANUAL sin depender de `host` ni del health check automático', async () => {
+      repository.buscarConexionPorId.mockResolvedValue({ id: 'c1', aplicacionId: 'a1', host: null } as never);
+      repository.actualizarVerificacionConexion.mockResolvedValue({ id: 'c1' } as never);
+
+      await service.marcarConexionVerificadaManual('a1', 'c1');
+
+      expect(repository.actualizarVerificacionConexion).toHaveBeenCalledWith('c1', { estado: 'MANUAL', nota: null });
     });
   });
 

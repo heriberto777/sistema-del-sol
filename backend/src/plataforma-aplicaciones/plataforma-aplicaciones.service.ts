@@ -1,5 +1,6 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { PlataformaAplicacionesRepository } from './plataforma-aplicaciones.repository';
+import { verificarHost } from './conexion-healthcheck.util';
 import { CrearAplicacionDto } from './dto/crear-aplicacion.dto';
 import { ActualizarAplicacionDto } from './dto/actualizar-aplicacion.dto';
 import { CrearConexionDto } from './dto/crear-conexion.dto';
@@ -80,6 +81,32 @@ export class PlataformaAplicacionesService {
   async eliminarConexion(aplicacionId: string, conexionId: string) {
     await this.validarConexionPertenece(aplicacionId, conexionId);
     await this.repository.eliminarConexion(conexionId);
+  }
+
+  /**
+   * Intento automático de health check (HTTP o TCP según el formato de
+   * `host`, ver conexion-healthcheck.util.ts). Nunca cambia el estado
+   * guardado si el host no es verificable — deja que el dueño decida
+   * marcarla manual en su lugar.
+   */
+  async verificarConexion(aplicacionId: string, conexionId: string) {
+    const conexion = await this.validarConexionPertenece(aplicacionId, conexionId);
+    if (!conexion.host) {
+      throw new BadRequestException('Esta conexión no tiene host configurado — usa "Marcar verificada" en su lugar.');
+    }
+    const resultado = await verificarHost(conexion.host);
+    if (!resultado) {
+      throw new UnprocessableEntityException(
+        'No se pudo determinar cómo verificar esta conexión automáticamente — usa "Marcar verificada" en su lugar.',
+      );
+    }
+    return this.repository.actualizarVerificacionConexion(conexionId, resultado);
+  }
+
+  /** La fecha la fija el repositorio, nunca un valor recibido del cliente. */
+  async marcarConexionVerificadaManual(aplicacionId: string, conexionId: string) {
+    await this.validarConexionPertenece(aplicacionId, conexionId);
+    return this.repository.actualizarVerificacionConexion(conexionId, { estado: 'MANUAL', nota: null });
   }
 
   // ---------- ObjetoBd ----------
