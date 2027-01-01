@@ -70,6 +70,10 @@ de hoy.
 | [Plan técnico: registro-aplicaciones](sdd/plans/registro-aplicaciones.md) | Arquitectura, contratos, tareas T001-T014 | 2026-12-31 | — |
 | [Analyze (gate pre-implement): registro-aplicaciones](sdd/analysis/registro-aplicaciones.md) | Cruce constitución↔spec↔plan↔tasks en verde | 2026-12-31 | — |
 | [Progress + decision queue: registro-aplicaciones](sdd/progress/registro-aplicaciones.md) | Bitácora append-only de implementación, T001-T014 cerradas | 2026-12-31 | — |
+| [Spec: Stack técnico de Aplicacion como lista buscable/creable](sdd/specs/aplicaciones-stack-tecnico.md) | Approved — PR #10 mergeado | 2027-01-01 | — |
+| [Spec: Health check de conexiones de Aplicacion](sdd/specs/aplicaciones-healthcheck-conexiones.md) | Approved — 1/4 del backlog de mejoras de Aplicaciones, en implementación | 2027-01-01 | — |
+| [Plan técnico: aplicaciones-healthcheck-conexiones](sdd/plans/aplicaciones-healthcheck-conexiones.md) | Arquitectura, contratos, tareas T001-T008 | 2027-01-01 | — |
+| [Analyze (gate pre-implement): aplicaciones-healthcheck-conexiones](sdd/analysis/aplicaciones-healthcheck-conexiones.md) | GATE: PASS, 0 hallazgos | 2027-01-01 | — |
 
 > **Score**: composite quality score (inbound links, source count, cited count,
 > freshness; minus conflicts and orphan penalty). Regenerated on every

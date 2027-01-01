@@ -6149,6 +6149,17 @@ model Aplicacion {
   @@map("aplicaciones")
 }
 
+/// Estado computado por el propio backend (no una clasificación que el
+/// usuario elige) tras intentar un health check de red — conjunto cerrado
+/// y estable por diseño, no sujeto al principio 1.4 (que aplica a campos de
+/// clasificación abierta del mundo real, ver comentario sobre Aplicacion).
+enum EstadoVerificacionConexion {
+  SIN_VERIFICAR
+  OK
+  FALLO
+  MANUAL
+}
+
 model AplicacionConexion {
   id              String     @id @default(uuid())
   aplicacionId    String
@@ -6162,6 +6173,14 @@ model AplicacionConexion {
   activo          Boolean    @default(true)
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
+
+  // Health check a pedido (aplicaciones-healthcheck-conexiones): nunca
+  // automático en segundo plano, nunca usa un secreto real — solo alcance
+  // de red básico. ultimaVerificacionFecha la fija siempre el repositorio,
+  // nunca un valor recibido del cliente.
+  ultimaVerificacionFecha  DateTime?
+  ultimaVerificacionEstado EstadoVerificacionConexion @default(SIN_VERIFICAR)
+  ultimaVerificacionNota   String?
 
   // nullable a propósito: borrar esta conexión no borra su rastro en un
   // cambio ya registrado — ver AplicacionCambioConexion.nombreConexionSnapshot
