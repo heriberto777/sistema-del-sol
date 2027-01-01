@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import * as bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
+import { createServer, Server as HttpServer } from 'http';
 import { AppModule } from '../src/app.module';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
 
@@ -271,6 +272,146 @@ describe('Plataforma — Registro de Aplicaciones (e2e)', () => {
         .get(`/api/platform/aplicaciones/${aplicacionId}`)
         .set('Authorization', `Bearer ${tokenConPermisos}`)
         .expect(404);
+    });
+  });
+
+  /**
+   * Health check de conexiones (aplicaciones-healthcheck-conexiones).
+   * Bloque autocontenido (aplicación + servidor HTTP local propios) — no
+   * reutiliza `aplicacionId`/`conexionId` del bloque anterior porque esos
+   * ya quedan borrados a mitad de ese flujo.
+   */
+  describe('health check de conexiones', () => {
+    let aplicacionId: string;
+    let servidorHttp: HttpServer;
+    let puertoHttp: number;
+
+    beforeAll(async () => {
+      const aplicacion = await request(app.getHttpServer())
+        .post('/api/platform/aplicaciones')
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ nombre: 'E2E Healthcheck Conexiones' })
+        .expect(201);
+      aplicacionId = aplicacion.body.id;
+
+      servidorHttp = createServer((_req, res) => res.end('ok'));
+      await new Promise<void>((resolve) => servidorHttp.listen(0, '127.0.0.1', () => resolve()));
+      puertoHttp = (servidorHttp.address() as { port: number }).port;
+    });
+
+    afterAll(() => new Promise<void>((resolve) => servidorHttp.close(() => resolve())));
+
+    async function crearConexion(host?: string) {
+      const respuesta = await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${aplicacionId}/conexiones`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ nombre: 'Conexión health check', tipo: 'api', entorno: 'test', ...(host ? { host } : {}) })
+        .expect(201);
+      return respuesta.body.id as string;
+    }
+
+    type ConexionConEstado = {
+      id: string;
+      ultimaVerificacionEstado: string;
+      ultimaVerificacionFecha: string | null;
+    };
+
+    async function obtenerConexion(conexionId: string) {
+      const detalle = await request(app.getHttpServer())
+        .get(`/api/platform/aplicaciones/${aplicacionId}`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+      return (detalle.body.conexiones as ConexionConEstado[]).find((c) => c.id === conexionId);
+    }
+
+    it('AC6 — una conexión recién creada arranca en SIN_VERIFICAR, sin fecha', async () => {
+      const conexionId = await crearConexion(`http://127.0.0.1:${puertoHttp}`);
+      const conexion = await obtenerConexion(conexionId);
+      expect(conexion?.ultimaVerificacionEstado).toBe('SIN_VERIFICAR');
+      expect(conexion?.ultimaVerificacionFecha).toBeNull();
+    });
+
+    it('AC1 — verificar contra un host que responde pasa a OK', async () => {
+      const conexionId = await crearConexion(`http://127.0.0.1:${puertoHttp}`);
+      const respuesta = await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${aplicacionId}/conexiones/${conexionId}/verificar`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+
+      expect(respuesta.body.ultimaVerificacionEstado).toBe('OK');
+      expect(respuesta.body.ultimaVerificacionFecha).not.toBeNull();
+    });
+
+    it('AC2 — verificar contra un host inalcanzable pasa a FALLO, y después se puede marcar manual', async () => {
+      const conexionId = await crearConexion('127.0.0.1:1');
+
+      const fallo = await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${aplicacionId}/conexiones/${conexionId}/verificar`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+      expect(fallo.body.ultimaVerificacionEstado).toBe('FALLO');
+      expect(fallo.body.ultimaVerificacionNota).toBeTruthy();
+
+      const manual = await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${aplicacionId}/conexiones/${conexionId}/verificar-manual`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+      expect(manual.body.ultimaVerificacionEstado).toBe('MANUAL');
+    });
+
+    it('AC3 — sin host, el intento automático rechaza (400) pero marcar manual funciona', async () => {
+      const conexionId = await crearConexion(undefined);
+
+      await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${aplicacionId}/conexiones/${conexionId}/verificar`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(400);
+
+      const manual = await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${aplicacionId}/conexiones/${conexionId}/verificar-manual`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+      expect(manual.body.ultimaVerificacionEstado).toBe('MANUAL');
+    });
+
+    it('un host con formato no reconocible rechaza (422) sin cambiar el estado guardado', async () => {
+      const conexionId = await crearConexion('nombre-sin-puerto-ni-esquema');
+
+      await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${aplicacionId}/conexiones/${conexionId}/verificar`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(422);
+
+      const conexion = await obtenerConexion(conexionId);
+      expect(conexion?.ultimaVerificacionEstado).toBe('SIN_VERIFICAR');
+    });
+
+    it('AC4 — sin platform.aplicaciones.gestionar, verificar y marcar manual rechazan (403) sin cambiar el estado', async () => {
+      const conexionId = await crearConexion(`http://127.0.0.1:${puertoHttp}`);
+
+      await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${aplicacionId}/conexiones/${conexionId}/verificar`)
+        .set('Authorization', `Bearer ${tokenSoloVer}`)
+        .expect(403);
+      await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${aplicacionId}/conexiones/${conexionId}/verificar-manual`)
+        .set('Authorization', `Bearer ${tokenSoloVer}`)
+        .expect(403);
+
+      const conexion = await obtenerConexion(conexionId);
+      expect(conexion?.ultimaVerificacionEstado).toBe('SIN_VERIFICAR');
+    });
+
+    it('AC5 — el estado persiste tras recargar, no solo en la respuesta del POST', async () => {
+      const conexionId = await crearConexion(`http://127.0.0.1:${puertoHttp}`);
+
+      await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${aplicacionId}/conexiones/${conexionId}/verificar`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+
+      const conexion = await obtenerConexion(conexionId);
+      expect(conexion?.ultimaVerificacionEstado).toBe('OK');
     });
   });
 });
