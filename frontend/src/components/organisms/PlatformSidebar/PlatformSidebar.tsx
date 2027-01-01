@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
 import {
   Activity,
+  Boxes,
   Building2,
   CreditCard,
   LayoutDashboard,
@@ -37,6 +38,7 @@ const ENLACES: Enlace[] = [
   { ruta: '/plataforma/roles', etiqueta: 'Roles', icono: ShieldCheck, permiso: 'platform.roles.ver' },
   { ruta: '/plataforma/actividad', etiqueta: 'Actividad', icono: Activity, permiso: 'platform.auditoria.ver' },
   { ruta: '/plataforma/soporte', etiqueta: 'Soporte', icono: LifeBuoy, permiso: 'platform.soporte.gestionar' },
+  { ruta: '/plataforma/aplicaciones', etiqueta: 'Aplicaciones', icono: Boxes, permiso: 'platform.aplicaciones.ver' },
   {
     ruta: '/plataforma/configuracion/general',
     etiqueta: 'Configuración',

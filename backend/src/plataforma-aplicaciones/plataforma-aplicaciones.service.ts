@@ -1,0 +1,164 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { PlataformaAplicacionesRepository } from './plataforma-aplicaciones.repository';
+import { CrearAplicacionDto } from './dto/crear-aplicacion.dto';
+import { ActualizarAplicacionDto } from './dto/actualizar-aplicacion.dto';
+import { CrearConexionDto } from './dto/crear-conexion.dto';
+import { ActualizarConexionDto } from './dto/actualizar-conexion.dto';
+import { CrearObjetoBdDto } from './dto/crear-objeto-bd.dto';
+import { ActualizarObjetoBdDto } from './dto/actualizar-objeto-bd.dto';
+import { CrearDocumentoDto } from './dto/crear-documento.dto';
+import { ActualizarDocumentoDto } from './dto/actualizar-documento.dto';
+import { RegistrarCambioDto } from './dto/registrar-cambio.dto';
+import { ListadoQueryDto } from '../common/dto/listado-query.dto';
+import { paginar } from '../common/types/pagina-resultado';
+
+@Injectable()
+export class PlataformaAplicacionesService {
+  constructor(private readonly repository: PlataformaAplicacionesRepository) {}
+
+  // ---------- Aplicacion ----------
+
+  async listarAplicaciones(query: ListadoQueryDto) {
+    const { pagina, tamanoPagina, skip, take } = paginar(query.pagina, query.tamanoPagina);
+    const [datos, total] = await this.repository.listarAplicaciones({ skip, take, busqueda: query.busqueda });
+    return { datos, total, pagina, tamanoPagina };
+  }
+
+  async obtenerAplicacion(id: string) {
+    const aplicacion = await this.repository.buscarAplicacionPorId(id);
+    if (!aplicacion) throw new NotFoundException('Aplicación no encontrada');
+    return aplicacion;
+  }
+
+  private async validarNombreDisponible(nombre: string, idAExcluir?: string) {
+    const existente = await this.repository.buscarAplicacionPorNombre(nombre);
+    if (existente && existente.id !== idAExcluir) {
+      throw new BadRequestException('Ya existe una aplicación con ese nombre');
+    }
+  }
+
+  async crearAplicacion(dto: CrearAplicacionDto) {
+    await this.validarNombreDisponible(dto.nombre);
+    return this.repository.crearAplicacion(dto);
+  }
+
+  async actualizarAplicacion(id: string, dto: ActualizarAplicacionDto) {
+    await this.obtenerAplicacion(id);
+    if (dto.nombre) await this.validarNombreDisponible(dto.nombre, id);
+    return this.repository.actualizarAplicacion(id, dto);
+  }
+
+  async eliminarAplicacion(id: string) {
+    await this.obtenerAplicacion(id);
+    await this.repository.eliminarAplicacion(id);
+  }
+
+  // ---------- Conexion ----------
+
+  async crearConexion(aplicacionId: string, dto: CrearConexionDto) {
+    await this.obtenerAplicacion(aplicacionId);
+    return this.repository.crearConexion(aplicacionId, dto);
+  }
+
+  private async validarConexionPertenece(aplicacionId: string, conexionId: string) {
+    const conexion = await this.repository.buscarConexionPorId(conexionId);
+    if (!conexion || conexion.aplicacionId !== aplicacionId) {
+      throw new NotFoundException('Conexión no encontrada en esta aplicación');
+    }
+    return conexion;
+  }
+
+  async actualizarConexion(aplicacionId: string, conexionId: string, dto: ActualizarConexionDto) {
+    await this.validarConexionPertenece(aplicacionId, conexionId);
+    return this.repository.actualizarConexion(conexionId, dto);
+  }
+
+  async eliminarConexion(aplicacionId: string, conexionId: string) {
+    await this.validarConexionPertenece(aplicacionId, conexionId);
+    await this.repository.eliminarConexion(conexionId);
+  }
+
+  // ---------- ObjetoBd ----------
+
+  async crearObjetoBd(aplicacionId: string, dto: CrearObjetoBdDto) {
+    await this.obtenerAplicacion(aplicacionId);
+    return this.repository.crearObjetoBd(aplicacionId, dto);
+  }
+
+  private async validarObjetoBdPertenece(aplicacionId: string, objetoBdId: string) {
+    const objeto = await this.repository.buscarObjetoBdPorId(objetoBdId);
+    if (!objeto || objeto.aplicacionId !== aplicacionId) {
+      throw new NotFoundException('Objeto de BD no encontrado en esta aplicación');
+    }
+    return objeto;
+  }
+
+  async actualizarObjetoBd(aplicacionId: string, objetoBdId: string, dto: ActualizarObjetoBdDto) {
+    await this.validarObjetoBdPertenece(aplicacionId, objetoBdId);
+    return this.repository.actualizarObjetoBd(objetoBdId, dto);
+  }
+
+  async eliminarObjetoBd(aplicacionId: string, objetoBdId: string) {
+    await this.validarObjetoBdPertenece(aplicacionId, objetoBdId);
+    await this.repository.eliminarObjetoBd(objetoBdId);
+  }
+
+  // ---------- Documento ----------
+
+  async crearDocumento(aplicacionId: string, dto: CrearDocumentoDto) {
+    await this.obtenerAplicacion(aplicacionId);
+    return this.repository.crearDocumento(aplicacionId, dto);
+  }
+
+  private async validarDocumentoPertenece(aplicacionId: string, documentoId: string) {
+    const documento = await this.repository.buscarDocumentoPorId(documentoId);
+    if (!documento || documento.aplicacionId !== aplicacionId) {
+      throw new NotFoundException('Documento no encontrado en esta aplicación');
+    }
+    return documento;
+  }
+
+  async actualizarDocumento(aplicacionId: string, documentoId: string, dto: ActualizarDocumentoDto) {
+    await this.validarDocumentoPertenece(aplicacionId, documentoId);
+    return this.repository.actualizarDocumento(documentoId, dto);
+  }
+
+  async eliminarDocumento(aplicacionId: string, documentoId: string) {
+    await this.validarDocumentoPertenece(aplicacionId, documentoId);
+    await this.repository.eliminarDocumento(documentoId);
+  }
+
+  // ---------- Cambio (bitácora) ----------
+
+  async registrarCambio(aplicacionId: string, dto: RegistrarCambioDto) {
+    await this.obtenerAplicacion(aplicacionId);
+
+    const objetosBdTocados = await Promise.all(
+      (dto.objetosBdIds ?? []).map(async (objetoBdId) => {
+        const objeto = await this.validarObjetoBdPertenece(aplicacionId, objetoBdId);
+        return { objetoBdId, nombreObjetoSnapshot: objeto.nombre };
+      }),
+    );
+
+    const conexionesTocadas = await Promise.all(
+      (dto.conexionesIds ?? []).map(async (conexionId) => {
+        const conexion = await this.validarConexionPertenece(aplicacionId, conexionId);
+        return { conexionId, nombreConexionSnapshot: conexion.nombre };
+      }),
+    );
+
+    return this.repository.registrarCambio(
+      aplicacionId,
+      { version: dto.version, tipo: dto.tipo, resumen: dto.resumen, detalle: dto.detalle, notasRollback: dto.notasRollback },
+      objetosBdTocados,
+      conexionesTocadas,
+    );
+  }
+
+  async listarHistorial(aplicacionId: string, query: ListadoQueryDto) {
+    await this.obtenerAplicacion(aplicacionId);
+    const { pagina, tamanoPagina, skip, take } = paginar(query.pagina, query.tamanoPagina);
+    const [datos, total] = await this.repository.listarHistorial(aplicacionId, { skip, take });
+    return { datos, total, pagina, tamanoPagina };
+  }
+}

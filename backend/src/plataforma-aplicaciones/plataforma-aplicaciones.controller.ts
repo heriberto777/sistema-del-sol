@@ -1,0 +1,130 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { PlataformaAplicacionesService } from './plataforma-aplicaciones.service';
+import { CrearAplicacionDto } from './dto/crear-aplicacion.dto';
+import { ActualizarAplicacionDto } from './dto/actualizar-aplicacion.dto';
+import { CrearConexionDto } from './dto/crear-conexion.dto';
+import { ActualizarConexionDto } from './dto/actualizar-conexion.dto';
+import { CrearObjetoBdDto } from './dto/crear-objeto-bd.dto';
+import { ActualizarObjetoBdDto } from './dto/actualizar-objeto-bd.dto';
+import { CrearDocumentoDto } from './dto/crear-documento.dto';
+import { ActualizarDocumentoDto } from './dto/actualizar-documento.dto';
+import { RegistrarCambioDto } from './dto/registrar-cambio.dto';
+import { ListadoQueryDto } from '../common/dto/listado-query.dto';
+import { Public } from '../common/decorators/public.decorator';
+import { PlatformPermissions } from '../common/decorators/platform-permissions.decorator';
+import { PlatformAuthGuard } from '../platform-auth/guards/platform-auth.guard';
+import { PlatformPermissionsGuard } from '../common/guards/platform-permissions.guard';
+
+@ApiBearerAuth()
+@ApiTags('plataforma-aplicaciones')
+@Public() // el JwtAuthGuard global de tenants no debe intervenir aquí
+@UseGuards(PlatformAuthGuard, PlatformPermissionsGuard)
+@Controller('platform/aplicaciones')
+export class PlataformaAplicacionesController {
+  constructor(private readonly service: PlataformaAplicacionesService) {}
+
+  @Get()
+  @PlatformPermissions('platform.aplicaciones.ver')
+  listar(@Query() query: ListadoQueryDto) {
+    return this.service.listarAplicaciones(query);
+  }
+
+  @Post()
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  crear(@Body() dto: CrearAplicacionDto) {
+    return this.service.crearAplicacion(dto);
+  }
+
+  @Get(':id')
+  @PlatformPermissions('platform.aplicaciones.ver')
+  obtener(@Param('id') id: string) {
+    return this.service.obtenerAplicacion(id);
+  }
+
+  @Patch(':id')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  actualizar(@Param('id') id: string, @Body() dto: ActualizarAplicacionDto) {
+    return this.service.actualizarAplicacion(id, dto);
+  }
+
+  @Delete(':id')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  eliminar(@Param('id') id: string) {
+    return this.service.eliminarAplicacion(id);
+  }
+
+  // ---------- Conexiones ----------
+
+  @Post(':id/conexiones')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  crearConexion(@Param('id') id: string, @Body() dto: CrearConexionDto) {
+    return this.service.crearConexion(id, dto);
+  }
+
+  @Patch(':id/conexiones/:conexionId')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  actualizarConexion(@Param('id') id: string, @Param('conexionId') conexionId: string, @Body() dto: ActualizarConexionDto) {
+    return this.service.actualizarConexion(id, conexionId, dto);
+  }
+
+  @Delete(':id/conexiones/:conexionId')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  eliminarConexion(@Param('id') id: string, @Param('conexionId') conexionId: string) {
+    return this.service.eliminarConexion(id, conexionId);
+  }
+
+  // ---------- Objetos de BD ----------
+
+  @Post(':id/objetos-bd')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  crearObjetoBd(@Param('id') id: string, @Body() dto: CrearObjetoBdDto) {
+    return this.service.crearObjetoBd(id, dto);
+  }
+
+  @Patch(':id/objetos-bd/:objetoBdId')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  actualizarObjetoBd(@Param('id') id: string, @Param('objetoBdId') objetoBdId: string, @Body() dto: ActualizarObjetoBdDto) {
+    return this.service.actualizarObjetoBd(id, objetoBdId, dto);
+  }
+
+  @Delete(':id/objetos-bd/:objetoBdId')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  eliminarObjetoBd(@Param('id') id: string, @Param('objetoBdId') objetoBdId: string) {
+    return this.service.eliminarObjetoBd(id, objetoBdId);
+  }
+
+  // ---------- Documentos ----------
+
+  @Post(':id/documentos')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  crearDocumento(@Param('id') id: string, @Body() dto: CrearDocumentoDto) {
+    return this.service.crearDocumento(id, dto);
+  }
+
+  @Patch(':id/documentos/:documentoId')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  actualizarDocumento(@Param('id') id: string, @Param('documentoId') documentoId: string, @Body() dto: ActualizarDocumentoDto) {
+    return this.service.actualizarDocumento(id, documentoId, dto);
+  }
+
+  @Delete(':id/documentos/:documentoId')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  eliminarDocumento(@Param('id') id: string, @Param('documentoId') documentoId: string) {
+    return this.service.eliminarDocumento(id, documentoId);
+  }
+
+  // ---------- Bitácora de cambios ----------
+
+  @Get(':id/cambios')
+  @PlatformPermissions('platform.aplicaciones.ver')
+  listarHistorial(@Param('id') id: string, @Query() query: ListadoQueryDto) {
+    return this.service.listarHistorial(id, query);
+  }
+
+  @Post(':id/cambios')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  registrarCambio(@Param('id') id: string, @Body() dto: RegistrarCambioDto) {
+    return this.service.registrarCambio(id, dto);
+  }
+}

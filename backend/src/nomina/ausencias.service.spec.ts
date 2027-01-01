@@ -10,6 +10,19 @@ describe('AusenciasService', () => {
   let empleadosRepository: jest.Mocked<EmpleadosRepository>;
   let tiposAusenciaConfigRepository: jest.Mocked<TiposAusenciaConfigRepository>;
 
+  // calcularBalanceVacaciones usa la fecha real del reloj como default de
+  // "ahora" — fijamos el reloj para que "años cumplidos" no cambie con el
+  // paso del tiempo real (bug real: este test fallaba en CI al cruzar el
+  // aniversario de fechaIngreso sin que nadie tocara este archivo).
+  beforeAll(() => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    jest.setSystemTime(new Date('2026-09-01T00:00:00.000Z'));
+  });
+
+  afterAll(() => {
+    jest.useRealTimers();
+  });
+
   beforeEach(() => {
     ausenciasRepository = {
       crear: jest.fn(),

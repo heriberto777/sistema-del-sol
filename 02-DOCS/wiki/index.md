@@ -62,7 +62,14 @@ de hoy.
 
 | Article | Summary | Updated | Score |
 |---------|---------|---------|-------|
-| [constitution](sdd/constitution.md) | [DRAFT] Borrador sin ratificar — completar con la fase `constitution` antes del primer SDD | (preexistente) | — |
+| [constitution](sdd/constitution.md) | Ratificada v1.0.0 — principios numerados y testables, Definition of Done y bitácora de enmiendas | 2026-12-31 | — |
+| [config.yaml](sdd/config.yaml) | Config de runtime SDD (stack, comandos, disciplina de tests) | 2026-12-31 | — |
+| [decisions](sdd/decisions.md) | Decisiones SDD (append-only) | 2026-12-31 | — |
+| [REVIEW.md](../../REVIEW.md) | Qué lee el revisor primero (raíz del repo) | 2026-12-31 | — |
+| [Spec: Registro de Aplicaciones y Trazabilidad de Cambios](sdd/specs/registro-aplicaciones.md) | Clarified — catálogo de aplicaciones propias, conexiones, objetos de BD, documentos y bitácora de cambios | 2026-12-31 | — |
+| [Plan técnico: registro-aplicaciones](sdd/plans/registro-aplicaciones.md) | Arquitectura, contratos, tareas T001-T014 | 2026-12-31 | — |
+| [Analyze (gate pre-implement): registro-aplicaciones](sdd/analysis/registro-aplicaciones.md) | Cruce constitución↔spec↔plan↔tasks en verde | 2026-12-31 | — |
+| [Progress + decision queue: registro-aplicaciones](sdd/progress/registro-aplicaciones.md) | Bitácora append-only de implementación, T001-T014 cerradas | 2026-12-31 | — |
 
 > **Score**: composite quality score (inbound links, source count, cited count,
 > freshness; minus conflicts and orphan penalty). Regenerated on every

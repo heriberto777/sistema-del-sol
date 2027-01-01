@@ -21,6 +21,8 @@ export const PERMISOS_PLATAFORMA_BASE = [
   'platform.configuracion.ver',
   'platform.configuracion.gestionar',
   'platform.soporte.gestionar',
+  'platform.aplicaciones.ver',
+  'platform.aplicaciones.gestionar',
 ];
 
 export const ROLES_PLATAFORMA_BASE: Record<string, string[]> = {

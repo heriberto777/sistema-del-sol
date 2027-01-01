@@ -1,0 +1,230 @@
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import * as bcrypt from 'bcryptjs';
+import { PrismaClient } from '@prisma/client';
+import { AppModule } from '../src/app.module';
+import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
+
+/**
+ * Registro de Aplicaciones (plataforma, super admin) — camino HTTP
+ * completo, RBAC por permiso puntual, aislamiento entre aplicaciones
+ * (una conexión/objeto de BD/documento de la app A no se puede tocar
+ * vía la app B) y el caso central del spec: borrar un objeto de BD o
+ * una conexión no borra su referencia en un cambio ya registrado (el
+ * nombre queda como snapshot). Este último caso necesita Postgres real
+ * — por eso vive en e2e y no solo en el unit test del service.
+ */
+describe('Plataforma — Registro de Aplicaciones (e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaClient;
+
+  const PASSWORD = 'PlatformAppsTest123!';
+  const EMAIL_CON_PERMISOS = 'e2e-plataforma-apps@sistemadelsol.com';
+  const EMAIL_SOLO_VER = 'e2e-plataforma-apps-ver@sistemadelsol.com';
+
+  let tokenConPermisos: string;
+  let tokenSoloVer: string;
+
+  async function crearAdminConRol(params: { email: string; nombreRol: string; permisos: string[] }) {
+    for (const clave of params.permisos) {
+      await prisma.platformPermission.upsert({ where: { clave }, update: {}, create: { clave } }).catch((error) => {
+        if (error?.code !== 'P2002') throw error;
+      });
+    }
+    const rol = await prisma.platformRole.upsert({ where: { nombre: params.nombreRol }, update: {}, create: { nombre: params.nombreRol } });
+    const permisosDb = await prisma.platformPermission.findMany({ where: { clave: { in: params.permisos } } });
+    await prisma.platformRolePermission.deleteMany({ where: { roleId: rol.id } });
+    await prisma.platformRolePermission.createMany({ data: permisosDb.map((p) => ({ roleId: rol.id, permissionId: p.id })) });
+
+    const passwordHash = await bcrypt.hash(PASSWORD, 10);
+    return prisma.platformAdmin.upsert({
+      where: { email: params.email },
+      update: { passwordHash, activo: true, roleId: rol.id },
+      create: { email: params.email, passwordHash, nombre: params.email, roleId: rol.id },
+    });
+  }
+
+  async function login(email: string) {
+    const respuesta = await request(app.getHttpServer()).post('/api/platform/auth/login').send({ email, password: PASSWORD });
+    return respuesta.body.accessToken as string;
+  }
+
+  beforeAll(async () => {
+    prisma = new PrismaClient();
+
+    await crearAdminConRol({
+      email: EMAIL_CON_PERMISOS,
+      nombreRol: 'E2E Aplicaciones Gestionar',
+      permisos: ['platform.aplicaciones.ver', 'platform.aplicaciones.gestionar'],
+    });
+    await crearAdminConRol({ email: EMAIL_SOLO_VER, nombreRol: 'E2E Aplicaciones Solo Ver', permisos: ['platform.aplicaciones.ver'] });
+
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }));
+    app.useGlobalFilters(new HttpExceptionFilter());
+    app.setGlobalPrefix('api');
+    await app.init();
+
+    tokenConPermisos = await login(EMAIL_CON_PERMISOS);
+    tokenSoloVer = await login(EMAIL_SOLO_VER);
+  }, 30_000);
+
+  afterAll(async () => {
+    await app.close();
+    await prisma.aplicacion.deleteMany({ where: { nombre: { startsWith: 'E2E ' } } });
+    await prisma.platformAdmin.deleteMany({ where: { email: { in: [EMAIL_CON_PERMISOS, EMAIL_SOLO_VER] } } });
+    await prisma.platformRole.deleteMany({ where: { nombre: { in: ['E2E Aplicaciones Gestionar', 'E2E Aplicaciones Solo Ver'] } } });
+    await prisma.$disconnect();
+  });
+
+  it('sin token, GET /platform/aplicaciones responde 401', async () => {
+    await request(app.getHttpServer()).get('/api/platform/aplicaciones').expect(401);
+  });
+
+  it('un admin con solo platform.aplicaciones.ver recibe 403 al crear una aplicación', async () => {
+    await request(app.getHttpServer())
+      .post('/api/platform/aplicaciones')
+      .set('Authorization', `Bearer ${tokenSoloVer}`)
+      .send({ nombre: 'E2E App Rechazada' })
+      .expect(403);
+  });
+
+  it('un admin con solo platform.aplicaciones.ver sí puede listar', async () => {
+    await request(app.getHttpServer()).get('/api/platform/aplicaciones').set('Authorization', `Bearer ${tokenSoloVer}`).expect(200);
+  });
+
+  describe('camino completo: aplicación, conexión, objeto de BD y bitácora de cambios', () => {
+    let aplicacionId: string;
+    let conexionId: string;
+    let objetoBdId: string;
+
+    it('crea la aplicación', async () => {
+      const respuesta = await request(app.getHttpServer())
+        .post('/api/platform/aplicaciones')
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ nombre: 'E2E Sistema del Sol', stackTecnico: 'NestJS + Prisma' })
+        .expect(201);
+
+      aplicacionId = respuesta.body.id;
+      expect(respuesta.body.activo).toBe(true);
+    });
+
+    it('rechaza (400) crear otra aplicación con el mismo nombre', async () => {
+      await request(app.getHttpServer())
+        .post('/api/platform/aplicaciones')
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ nombre: 'E2E Sistema del Sol' })
+        .expect(400);
+    });
+
+    it('crea una conexión y un objeto de BD dentro de la aplicación', async () => {
+      const conexion = await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${aplicacionId}/conexiones`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ nombre: 'BD Producción', tipo: 'base de datos', entorno: 'producción', variablesEntorno: ['DATABASE_URL'] })
+        .expect(201);
+      conexionId = conexion.body.id;
+
+      const objetoBd = await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${aplicacionId}/objetos-bd`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ nombre: 'tabla_clientes', tipo: 'tabla', uso: 'READ/WRITE' })
+        .expect(201);
+      objetoBdId = objetoBd.body.id;
+    });
+
+    it('marca la aplicación como inactiva sin borrar su catálogo', async () => {
+      const respuesta = await request(app.getHttpServer())
+        .patch(`/api/platform/aplicaciones/${aplicacionId}`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ activo: false })
+        .expect(200);
+      expect(respuesta.body.activo).toBe(false);
+
+      await request(app.getHttpServer())
+        .patch(`/api/platform/aplicaciones/${aplicacionId}`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ activo: true })
+        .expect(200);
+    });
+
+    it('registra un cambio tocando la conexión y el objeto de BD creados', async () => {
+      const respuesta = await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${aplicacionId}/cambios`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({
+          tipo: 'feature',
+          resumen: 'Agrega índice a tabla_clientes',
+          objetosBdIds: [objetoBdId],
+          conexionesIds: [conexionId],
+        })
+        .expect(201);
+
+      expect(respuesta.body.objetosBdTocados[0].nombreObjetoSnapshot).toBe('tabla_clientes');
+      expect(respuesta.body.conexionesTocadas[0].nombreConexionSnapshot).toBe('BD Producción');
+    });
+
+    it('rechaza (404) registrar un cambio con un objeto de BD de OTRA aplicación', async () => {
+      const otraApp = await request(app.getHttpServer())
+        .post('/api/platform/aplicaciones')
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ nombre: 'E2E Otra Aplicación' })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${otraApp.body.id}/cambios`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ tipo: 'feature', resumen: 'x', objetosBdIds: [objetoBdId] })
+        .expect(404);
+
+      await prisma.aplicacion.delete({ where: { id: otraApp.body.id } });
+    });
+
+    it('borrar el objeto de BD y la conexión NO borra su nombre en el historial ya registrado', async () => {
+      await request(app.getHttpServer())
+        .delete(`/api/platform/aplicaciones/${aplicacionId}/objetos-bd/${objetoBdId}`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+      await request(app.getHttpServer())
+        .delete(`/api/platform/aplicaciones/${aplicacionId}/conexiones/${conexionId}`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+
+      const historial = await request(app.getHttpServer())
+        .get(`/api/platform/aplicaciones/${aplicacionId}/cambios`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+
+      expect(historial.body.total).toBe(1);
+      const cambio = historial.body.datos[0];
+      expect(cambio.objetosBdTocados[0].objetoBdId).toBeNull();
+      expect(cambio.objetosBdTocados[0].nombreObjetoSnapshot).toBe('tabla_clientes');
+      expect(cambio.conexionesTocadas[0].conexionId).toBeNull();
+      expect(cambio.conexionesTocadas[0].nombreConexionSnapshot).toBe('BD Producción');
+    });
+
+    it('el historial de cambios es paginado (ListadoQueryDto/PaginaResultado)', async () => {
+      const historial = await request(app.getHttpServer())
+        .get(`/api/platform/aplicaciones/${aplicacionId}/cambios`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .query({ pagina: 1, tamanoPagina: 5 })
+        .expect(200);
+
+      expect(historial.body).toEqual(expect.objectContaining({ pagina: 1, tamanoPagina: 5, total: expect.any(Number) }));
+    });
+
+    it('borrar la aplicación elimina en cascada su catálogo (sin dejar filas huérfanas)', async () => {
+      await request(app.getHttpServer())
+        .delete(`/api/platform/aplicaciones/${aplicacionId}`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+
+      await request(app.getHttpServer())
+        .get(`/api/platform/aplicaciones/${aplicacionId}`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(404);
+    });
+  });
+});

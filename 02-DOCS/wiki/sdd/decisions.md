@@ -1,0 +1,131 @@
+# Decisiones SDD (append-only)
+
+Cada entrada: fecha, fase, decisión, opciones consideradas, por qué.
+
+## 2026-12-31 — constitution
+
+**Decisión:** disciplina de tests para las tareas de `implement` = patrón actual del
+repo (implementar, luego escribir/correr tests antes de comitear), no TDD estricto
+(red→green→refactor por tarea).
+**Opciones consideradas:** (a) patrón actual del repo, (b) TDD estricto.
+**Por qué:** es como se construyó todo el repo hasta hoy (ej. importador de Clientes en
+esta misma sesión); el usuario lo confirmó explícitamente vía `AskUserQuestion` al
+ratificar la constitución.
+
+**Decisión:** nit cap de `REVIEW.md` = 3.
+**Opciones consideradas:** 3, 5.
+**Por qué:** coincide con el volumen real de hallazgos menores observado en revisiones
+previas del repo; el usuario lo confirmó explícitamente.
+
+**Decisión:** "no hardcodear el stack" (principio 1.4, nuevo) aplica solo a entidades de
+catálogo como el futuro Registro de Aplicaciones (campo stack técnico/motor de BD como
+texto libre, nunca enum cerrado) — no al propio Sistema del Sol, que sigue fijo en
+NestJS+Prisma+PostgreSQL (principio 1.1).
+**Opciones consideradas:** (a) alcance limitado al catálogo de Aplicaciones, (b) alcance
+sobre el propio backend de Sistema del Sol (permitiría cambiar de motor de BD, ej. a
+SqlServer).
+**Por qué:** la opción (b) implicaría rehacer RLS (depende de `SET LOCAL` de Postgres,
+sin equivalente directo en SqlServer) — cambio arquitectónico mayúsculo no pedido; el
+usuario confirmó explícitamente que el alcance era (a).
+
+## 2026-12-31 — specify (registro-aplicaciones)
+
+**Decisión:** V1 del catálogo es 100% carga manual (sin introspección automática de
+esquemas reales), acceso restringido solo al dueño de la plataforma, sin filtros en el
+historial de cambios, y las 4 mejoras sugeridas (health check, vínculo app-a-app, alertas
+de documentación vencida, exportar/importar) quedan fuera de esta spec.
+**Opciones consideradas:** confirmadas vía `AskUserQuestion`, cada una con su alternativa
+explícita en el spec.
+**Por qué:** reduce la superficie de la primera versión a lo que resuelve el dolor
+descrito (perder de vista conexiones/objetos/documentos/cambios), sin construir nada que
+todavía no tiene un caso de uso real.
+
+**Decisión:** "entorno" es un atributo de cada conexión (texto libre, no entidad
+separada ni enum cerrado); conexiones/objetos de BD/documentos se gestionan siempre
+embebidos dentro del detalle de la aplicación (excepción de "alta rápida" del principio
+3.3), nunca con página propia — solo Aplicación tiene página propia de alta/edición.
+**Opciones consideradas:** N/A — corrección de dos ambigüedades reales encontradas por
+una revisión en frío del spec antes de pedir aprobación al usuario.
+**Por qué:** sin esto, `plan` no podría decidir si "entorno" es una tabla nueva o un
+campo, ni si conexiones/objetos/documentos necesitan ruta propia — ambigüedad real que
+detendría la planificación, no un nit cosmético.
+
+**Decisión:** spec aprobada en autopilot para el resto de la cadena (clarify → plan →
+tasks → analyze → implement → verify) — el usuario respondió "Si" a un mensaje que
+combinaba "¿aprobás el spec?" y "¿autopilot o fase por fase?" en un mismo turno.
+**Opciones consideradas:** (a) leer el "Si" como aprobación de ambas preguntas, (b) pedir
+desambiguación antes de avanzar.
+**Por qué:** se eligió (a) por ser la lectura natural de una respuesta corta a un mensaje
+que presentó las dos cosas como un solo paquete secuencial, consistente con el patrón de
+respuesta del usuario en toda la sesión. Registrado explícitamente como "aprobado en
+autopilot", no como aprobación ítem por ítem — la pregunta de rama de este proyecto
+(`main` cerrado) sigue siendo obligatoria antes de que `implement` toque código, sin
+excepción por autopilot.
+
+## 2026-12-31 — clarify (registro-aplicaciones)
+
+4 decisiones tomadas en autopilot (sin usuario presente para responder, cada una
+registrada como `suposición tomada` con base/riesgo en el spec y como entrada
+`review-after` en `progress/registro-aplicaciones.md`): nombre de aplicación único;
+versión de un cambio opcional (orden siempre por fecha); borrar un objeto/conexión/
+documento preserva su referencia en cambios históricos (borrar una aplicación completa
+sí es definitivo); una aplicación se puede marcar inactiva sin borrarla (gap encontrado
+por el gap checklist de `clarify`, no estaba en el spec original pese a estar en el
+mockup aprobado). Ninguna contradice una decisión previa ni es tier-2 — ninguna quedó
+como `blocking`.
+
+## 2026-12-31 — plan (registro-aplicaciones)
+
+**Decisión:** ningún campo de clasificación propio de este módulo (stack, tipo de
+conexión, entorno, tipo de objeto de BD, uso, tipo de documento, tipo de cambio) usa un
+enum de Prisma/TypeScript — todos son `String` de texto libre; el filtro "por tipo" del
+frontend se puebla con los valores distintos ya cargados, no con una lista fija.
+**Por qué:** aplica el principio 1.4 de forma uniforme en todo el módulo, en vez de
+decidir caso por caso qué campo "sí es lo bastante estable" para un enum — el usuario
+fue enfático en que nada quede hardcodeado, y un enum con escape `OTRO` sigue imponiendo
+una taxonomía no elegida por él.
+
+**Decisión:** el mecanismo que preserva el nombre de un objeto/conexión borrado dentro
+de un cambio histórico es un snapshot de nombre en la propia fila de vínculo
+(`AplicacionCambioObjetoBd.nombreObjetoSnapshot` / `AplicacionCambioConexion.
+nombreConexionSnapshot`), con la FK nullable (`onDelete: SetNull`), no solo la FK.
+**Por qué:** es el mismo patrón ya usado en el dominio del proyecto (una línea de
+factura fija el precio del momento aunque el precio de lista cambie después) — más
+simple que una papelera de reciclaje por sub-entidad, y resuelve el criterio de
+aceptación de clarify sin inventar un mecanismo nuevo.
+
+**Riesgo identificado durante plan (no estaba en spec/clarify):** el historial de
+cambios puede crecer sin límite con los años — constitución 3.2 exige paginar listados
+que crecen sin límite. Mitigación: paginar el historial desde el inicio con
+`ListadoQueryDto`/`PaginaResultado<T>`, sin contradecir la decisión de clarify de "sin
+filtro/búsqueda" (paginar no es filtrar).
+
+**Decisión:** rama nueva para `implement` (ej. `feature/registro-aplicaciones`, cortada
+desde `main`) — preguntado explícitamente al usuario, no decidido por el agente, por la
+regla fija de este proyecto ("Nunca abrir una rama solo"). La rama actual
+(`feature/importador-clientes-excel`) ya está mergeada vía PR #8 y no tiene relación con
+este módulo.
+**Por qué:** confirmado por el usuario entre las 3 opciones presentadas (rama nueva /
+rama actual / desbloquear main).
+
+## 2026-12-31 — analyze (registro-aplicaciones)
+
+`analyze` encontró 4 hallazgos reales, los 2 primeros originados en la propia fase
+`tasks` (no en el spec/plan ya aprobados), corregidos directamente sin volver a
+preguntarle al usuario — son correcciones de coherencia con decisiones ya ratificadas,
+no decisiones nuevas:
+- **F1 (CRITICAL):** T003/T004 originales imponían TDD estricto (test que falla →
+  implementación), que la constitución §2.3 excluye explícitamente por decisión del
+  usuario en esta misma sesión. Corregido: fusionadas en una sola tarea T003
+  ("implementar y luego escribir/correr tests antes de comitear").
+- **F2 (HIGH):** el riesgo de paginar el historial de cambios (constitución §3.2) estaba
+  identificado en plan §7 pero nunca trazado a un contrato ni a una tarea. Corregido:
+  nuevo contrato `CambiosService.listarHistorial(...)` paginado en §3, reflejado en
+  T006/T011.
+- **F3 (MEDIUM):** plan §6 todavía decía "6 tablas" tras la corrección a 7 hecha durante
+  `tasks`. Corregido.
+- **F4 (LOW):** aclarado que los arrays de vínculo de un cambio pueden llegar vacíos.
+**Por qué:** ninguno de los 4 requería una decisión nueva del usuario — todos eran
+aplicar correctamente decisiones ya tomadas (disciplina de tests, paginar listados que
+crecen sin límite). Se re-corre `analyze` tras la corrección antes de pasar a
+`implement`.

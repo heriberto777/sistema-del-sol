@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Audit — harness — 2026-11-24</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root {
+    --bg: #fafbfc; --panel: #ffffff; --panel-2: #f4f6f9; --border: #e5e7eb;
+    --text: #1a1d23; --muted: #6b7280; --accent: #2563eb;
+    --create: #16a34a; --merge: #d97706; --skip: #6b7280;
+    --good: #16a34a; --warn: #d97706; --bad: #dc2626;
+    --danger-bg: #fef2f2; --danger-border: #fca5a5;
+    --consent-bg: #ecfdf5; --consent-border: #6ee7b7;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1115; --panel: #161a22; --panel-2: #1d2230; --border: #2a3140;
+            --text: #e6e8ee; --muted: #8b94a8; --accent: #7aa2f7;
+            --create: #9ece6a; --merge: #e0af68; --skip: #8b94a8;
+            --good: #9ece6a; --warn: #e0af68; --bad: #f7768e;
+            --danger-bg: #2a1316; --danger-border: #7f1d1d;
+            --consent-bg: #0c2920; --consent-border: #166534; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 24px 80px; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.6; max-width: 1100px; margin-left: auto; margin-right: auto; }
+  h1 { font-size: 26px; margin: 0 0 6px; font-weight: 600; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 32px 0 12px; font-weight: 600; }
+  h3 { font-size: 16px; margin: 18px 0 8px; font-weight: 600; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: var(--mono); font-size: 12px; background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
+  .meta { color: var(--muted); font-family: var(--mono); font-size: 12px; margin-bottom: 24px; }
+  .stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .stack .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+  .stack .name { font-weight: 600; }
+  .stack .path { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  th { text-align: left; padding: 10px 12px; background: var(--panel-2); border-bottom: 1px solid var(--border); color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  td.evidence { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .action { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-family: var(--mono); font-weight: 700; }
+  .action.create { background: rgba(34, 197, 94, 0.15); color: var(--create); }
+  .action.merge  { background: rgba(217, 119, 6, 0.15); color: var(--merge); }
+  .action.skip   { background: rgba(107, 114, 128, 0.15); color: var(--skip); }
+  details { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; }
+  details summary { cursor: pointer; padding: 12px 14px; font-weight: 600; }
+  details[open] summary { border-bottom: 1px solid var(--border); }
+  details .body { padding: 14px; }
+  .class { padding: 1px 7px; border-radius: 4px; font-family: var(--mono); font-size: 11px; font-weight: 700; }
+  .class.tooling { background: rgba(96, 165, 250, 0.15); color: var(--accent); }
+  .class.docs { background: rgba(34, 197, 94, 0.15); color: var(--good); }
+  .class.ambiguous { background: rgba(217, 119, 6, 0.15); color: var(--warn); }
+  .danger { background: var(--danger-bg); border: 1px solid var(--danger-border); border-radius: 8px; padding: 16px 18px; }
+  .danger h2 { margin-top: 0; color: var(--bad); }
+  .never-list { font-family: var(--mono); font-size: 12px; color: var(--muted); line-height: 1.9; }
+  .consent { position: sticky; bottom: 16px; background: var(--consent-bg); border: 2px solid var(--consent-border); border-radius: 10px; padding: 18px 22px; margin-top: 36px; font-size: 15px; }
+  .consent .yes { font-family: var(--mono); background: var(--panel); padding: 3px 10px; border-radius: 4px; border: 1px solid var(--border); font-weight: 600; }
+  ul.sources { list-style: none; padding: 0; margin: 0; }
+  ul.sources li { padding: 4px 0; font-family: var(--mono); font-size: 12px; }
+  .note { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; font-size: 13px; margin-top: 10px; }
+  .warn-badge { display:inline-block; padding:1px 8px; border-radius:999px; font-size:11px; font-family: var(--mono); font-weight:700; background: rgba(217,119,6,0.15); color: var(--warn); }
+</style>
+</head>
+<body>
+  <h1>Audit — harness</h1>
+  <div class="meta">2026-11-24 12:29 · workspace <code>D:\proyectos\app\sistema-del-sol</code></div>
+
+  <h2>1. Stack detected</h2>
+  <div class="stack">
+    <div class="card"><div class="name">Backend — NestJS + Prisma + PostgreSQL</div><div class="path">backend/</div></div>
+    <div class="card"><div class="name">Frontend — React + Vite + TailwindCSS</div><div class="path">frontend/</div></div>
+    <div class="card"><div class="name">Herramienta standalone — Node (abre gaveta de caja, empaquetada a .exe)</div><div class="path">agente-caja/</div></div>
+    <div class="card"><div class="name">Workspace raíz — pnpm workspace</div><div class="path">(backend, frontend, plugins/*)</div></div>
+    <div class="card"><div class="name">Plugins (sin manifest propio, módulo integrado al proceso único)</div><div class="path">plugins/inmobiliaria, plugins/proyectos, plugins/ecommerce, plugins/publicaciones-sociales</div></div>
+    <div class="card"><div class="name">n8n — solo README + workflows/ (sin manifest)</div><div class="path">n8n/</div></div>
+    <div class="card"><div class="name">pantallas/ — solo capturas PNG (sin manifest)</div><div class="path">pantallas/</div></div>
+  </div>
+
+  <h2>2. Tools to create in <code>01-TOOLS/</code></h2>
+  <table>
+    <thead>
+      <tr><th>Tool</th><th>Categoría</th><th>Evidencia</th><th>Acción</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>ANTHROPIC</strong></td><td>ia</td><td class="evidence">backend/.env.example: ANTHROPIC_API_KEY · backend/src/ia/</td><td><span class="action create">CREATE</span></td></tr>
+      <tr><td><strong>STRIPE</strong></td><td>pagos</td><td class="evidence">backend/.env.example: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET · backend/src/facturacion-plataforma/pasarela/stripe-adapter</td><td><span class="action create">CREATE</span></td></tr>
+      <tr><td><strong>TWILIO</strong></td><td>mensajería (WhatsApp)</td><td class="evidence">backend/.env.example: TWILIO_AUTH_TOKEN · WHATSAPP_WEBHOOK_URL</td><td><span class="action create">CREATE</span></td></tr>
+    </tbody>
+  </table>
+  <div class="note">
+    <span class="warn-badge">NO CATALOGADOS</span> Hay otros 4 proveedores reales en el código, con evidencia genuina, pero <strong>no</strong> aparecen en el catálogo (<code>providers.yaml</code>) de esta skill — por la regla "no speculative tools" no se fabrica una entrada de catálogo para ellos en esta pasada: <strong>CARDNET</strong> y <strong>AZUL</strong> (pasarelas locales de RD, hoy stubs documentados en <code>CLAUDE.md</code>), <strong>DUFFEL</strong> (API de viajes, plugin Travel), <strong>ALANUBE</strong> (e-CF/DGII). Si querés carpetas <code>01-TOOLS/</code> reales para estos, se hacen una por una con la skill <code>connect-tool</code> (que sí investiga un proveedor puntual fuera de catálogo) — no en este audit.
+  </div>
+
+  <h2>3. Legacy <code>XX-*</code> folders detected</h2>
+  <p style="color: var(--muted);">Ninguna. No hay carpetas <code>00-*</code>/<code>XX-*</code> con contenido legacy que migrar — <code>01-TOOLS/</code> (solo <code>_TEMPLATE/</code>) y <code>02-DOCS/</code> (solo <code>wiki/harness</code>, <code>wiki/sdd</code>) ya están en su forma canónica desde el onboarding anterior.</p>
+
+  <h2>4. Documentation → <code>02-DOCS/</code> (embedded protocol)</h2>
+  <p>Bootstrap ingest (pasada única y acotada, según <code>wiki-protocol.md</code>):</p>
+  <ul class="sources">
+    <li>agente-caja/README.md</li>
+    <li>n8n/README.md</li>
+    <li>plugins/inmobiliaria/README.md</li>
+    <li>plugins/proyectos/README.md</li>
+    <li>plugins/ecommerce/README.md</li>
+    <li>plugins/publicaciones-sociales/README.md</li>
+    <li>01-TOOLS/README.md (recién escrito)</li>
+    <li>01-TOOLS/ANTHROPIC/README.md + CREDENTIALS.md</li>
+    <li>01-TOOLS/STRIPE/README.md + CREDENTIALS.md</li>
+    <li>01-TOOLS/TWILIO/README.md + CREDENTIALS.md</li>
+    <li>CLAUDE.md (raíz)</li>
+    <li>AGENTS.md (raíz, recién creado)</li>
+  </ul>
+
+  <div class="note">
+    <strong>Paso separado propuesto (consentimiento propio, NO parte del "yes, proceed" de este audit):</strong> la carpeta <code>docs/</code> del proyecto — documentación técnica ya escrita a mano por el equipo, <strong>12 archivos, ~12.891 líneas</strong> (<code>ARCHITECTURE.md</code> solo son 5.058) — calza con "carpeta claramente documental" del Auto-Ingest Sweep. La diferencia frente al caso típico: <code>docs/</code> está referenciada directamente desde <code>CLAUDE.md</code> ("La documentación completa vive en <code>docs/</code>") como la fuente canónica para desarrolladores — por eso la recomendación es <strong>barrerla hacia <code>wiki/</code> en modo copia (nunca proponer borrarla después)</strong>, al revés del flujo por defecto que sí ofrece eliminar la carpeta de origen una vez volcada. Esto queda para una invocación posterior explícita ("procesa docs/" o "sal a pasear por docs/"), no para esta pasada de bootstrap.
+    <br><br>
+    También quedan fuera de esta pasada, listados como <span class="class ambiguous">AMBIGUOUS</span> (no se tocan, se registran en <code>gaps.md</code>): <code>pantallas/</code> (solo capturas PNG de UI — no está claro si documentan algo vigente o quedaron obsoletas) y <code>n8n/workflows/*.json</code> (exports de flujos n8n, formato "documento" técnicamente pero contenido operativo, no prosa).
+  </div>
+
+  <h2>5. Root files</h2>
+  <table>
+    <thead><tr><th>Archivo</th><th>Estado</th><th>Acción</th></tr></thead>
+    <tbody>
+      <tr><td><code>CLAUDE.md</code></td><td>Existe, 371 líneas, con contenido propio del proyecto</td><td><span class="action merge">MERGE-ADDITIVE</span></td></tr>
+      <tr><td><code>AGENTS.md</code></td><td>No existe</td><td><span class="action create">CREATE</span></td></tr>
+    </tbody>
+  </table>
+
+  <h2>6. Files I will NEVER touch</h2>
+  <div class="never-list">
+    <code>backend/.env</code>, <code>frontend/.env</code> (reales) · <code>01-TOOLS/**/.env</code> · <code>01-TOOLS/**/keys/</code>, <code>*.p8</code>, <code>*.p12</code>, <code>*.jks</code>, service account JSONs<br>
+    <code>node_modules/</code> · <code>.next/</code> · <code>.venv/</code> · <code>.pytest_cache/</code> · <code>__pycache__/</code> · <code>.dart_tool/</code> · <code>build/</code> · <code>dist/</code><br>
+    Cualquier <code>.git/</code> · contenido interno de backend/frontend/plugins más allá de su raíz declarativa.
+  </div>
+
+  <h2>7. Subproject git state</h2>
+  <div>
+    <p>Un único repo git en la raíz (sin subrepos propios en backend/frontend/agente-caja/plugins). Estado actual:</p>
+    <table>
+      <thead><tr><th>Archivo</th><th>Estado</th></tr></thead>
+      <tbody>
+        <tr><td><code>.claude/rsc-bootstrap.mjs</code></td><td>Modificado, sin commitear</td></tr>
+        <tr><td><code>.claude/settings.json</code></td><td>Modificado, sin commitear (+1/-1 línea)</td></tr>
+        <tr><td><code>.rsc.json</code></td><td>Modificado, sin commitear (+1/-1 línea)</td></tr>
+      </tbody>
+    </table>
+    <p style="color: var(--muted); font-size: 13px;">Estos 3 cambios son la auto-actualización de rsc (4.1.9 → 4.1.10) que el propio hook anunció esta sesión — no son trabajo del usuario en curso ni parte de este audit. No bloquean el "yes, proceed", pero conviene commitearlos aparte cuando el usuario quiera (commit chico de versión, separado de lo que salga de este audit).</p>
+  </div>
+
+  <div class="danger" style="margin-top: 24px;">
+    <h2 style="color: var(--bad); letter-spacing: 0.08em;">8. Destructive operations</h2>
+    <table>
+      <thead><tr><th>Operación</th><th>Cuándo</th></tr></thead>
+      <tbody>
+        <tr><td>Ninguna</td><td>No hay carpetas legacy que borrar esta vez. La única operación potencialmente destructiva (retirar <code>docs/</code> tras volcarla a <code>wiki/</code>) explícitamente <strong>no</strong> se propone en esta pasada — ver sección 4.</td></tr>
+      </tbody>
+    </table>
+    <p style="margin: 12px 0 0; font-size: 13px; color: var(--muted);">
+      Cualquier borrado futuro requeriría un segundo consentimiento explícito citando la ruta exacta. El "yes, proceed" de este audit no autoriza ningún borrado.
+    </p>
+  </div>
+
+  <div class="consent">
+    <strong>¿Procedo?</strong> Respondé con el string literal:
+    <ul style="margin: 8px 0 0;">
+      <li><span class="yes">yes, proceed</span> — ejecuto el plan tal cual (sin tocar <code>docs/</code>, sin borrados).</li>
+      <li><span class="yes">adjust</span> — quiero sumar o sacar algo del plan.</li>
+    </ul>
+    <div style="margin-top: 10px; font-size: 12px; color: var(--muted);">
+      Cualquier otra respuesta (incluido "ok", "dale", "suena bien", silencio) se interpreta como NO proceder.
+    </div>
+  </div>
+</body>
+</html>
