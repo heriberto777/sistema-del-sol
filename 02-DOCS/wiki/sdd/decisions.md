@@ -193,3 +193,26 @@ transitivamente por `publicaciones-sociales` al importar `AppModule` completo) �
 conexión de Prisma ni cron sin cerrar. Confirma que el costo es el de bootstrapear/cerrar el
 `AppModule` completo bajo carga, no una fuga de recursos de este módulo; el mismo handle
 aparecería en cualquier otro e2e-spec que importe `AppModule`.
+
+## 2027-01-01 — fix: test de stackTecnico frágil contra la tabla global compartida (ronda 2 de review)
+
+**Contexto:** la ronda 2 del panel (tests-as-evidence) reprodujo en vivo un defecto real en el
+test fortalecido de `valores-stack-tecnico` (commit anterior, respuesta a la ronda 1): la
+aserción `toEqual(['NestJS', 'Prisma'])` asume que la tabla `Aplicacion` solo tiene las filas
+que el propio test insertó. Pero `valoresStackTecnicoUnicos()` lee TODA la tabla sin scoping
+(catálogo global de plataforma, sin `tenantId`), y e2e corre contra la misma base de
+desarrollo que usa la verificación manual que el propio spec documenta para AC1/AC2 — el
+reviewer insertó una fila real (`{ nombre: 'QA manual (no E2E)', stackTecnico: ['Angular'] }`)
+y el test falló determinísticamente, reproduciendo exactamente el flujo de uso real que el
+spec pide probar a mano.
+
+**Decisión:** valores de stack técnico distintivos (`E2E-Alfa-Prisma`, `E2E-Zulu-NestJS`) en
+vez de nombres de tecnología reales, y la aserción del endpoint de sugerencias ya no compara
+el array completo — verifica que nuestros propios valores aparezcan en orden alfabético
+relativo correcto y sin duplicados, dentro de lo que sea que el endpoint devuelva (que puede
+incluir filas de otras aplicaciones, reales o de otro test).
+
+**Por qué:** el endpoint en sí es correcto (devuelve TODO el catálogo a propósito, es su
+contrato) — el test original asumía incorrectamente un entorno aislado que no existe en este
+proyecto (no hay DB de test separada). Verificado reinsertando la misma fila ajena del
+reviewer tras el fix: los 15 tests siguen en verde.

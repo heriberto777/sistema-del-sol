@@ -100,26 +100,44 @@ describe('Plataforma — Registro de Aplicaciones (e2e)', () => {
     let conexionId: string;
     let objetoBdId: string;
 
+    // Prefijo distintivo (no "NestJS"/"Prisma" a secas): valoresStackTecnicoUnicos()
+    // lee TODA la tabla Aplicacion sin scoping (catálogo global de plataforma, sin
+    // tenantId), y e2e corre contra la misma base de dev que usa la verificación
+    // manual que el propio spec documenta para AC1/AC2 — una aplicación real creada
+    // a mano con stackTecnico rompería una aserción de igualdad exacta del array
+    // completo (encontrado y reproducido por `review` en la ronda 2).
+    const STACK_A = 'E2E-Alfa-Prisma';
+    const STACK_Z = 'E2E-Zulu-NestJS';
+
     it('crea la aplicación', async () => {
       const respuesta = await request(app.getHttpServer())
         .post('/api/platform/aplicaciones')
         .set('Authorization', `Bearer ${tokenConPermisos}`)
-        .send({ nombre: 'E2E Sistema del Sol', stackTecnico: ['NestJS', 'Prisma'] })
+        .send({ nombre: 'E2E Sistema del Sol', stackTecnico: [STACK_Z, STACK_A] })
         .expect(201);
 
       aplicacionId = respuesta.body.id;
       expect(respuesta.body.activo).toBe(true);
-      expect(respuesta.body.stackTecnico).toEqual(['NestJS', 'Prisma']);
+      expect(respuesta.body.stackTecnico).toEqual([STACK_Z, STACK_A]);
     });
 
-    it('devuelve los valores de stack técnico ya usados, únicos y ordenados', async () => {
+    it('devuelve los valores de stack técnico ya usados, únicos y en orden alfabético', async () => {
       const respuesta = await request(app.getHttpServer())
         .get('/api/platform/aplicaciones/valores-stack-tecnico')
         .set('Authorization', `Bearer ${tokenConPermisos}`)
         .expect(200);
 
-      // Orden alfabético real (no solo "contiene"): NestJS < Prisma.
-      expect(respuesta.body).toEqual(['NestJS', 'Prisma']);
+      // No se asume que la tabla solo tenga nuestros datos (es un catálogo global,
+      // sin scoping, y puede tener aplicaciones reales de uso manual) — se verifica
+      // orden y unicidad de NUESTROS propios valores dentro del resultado completo,
+      // nunca que el array completo sea exactamente estos dos.
+      const indiceA = (respuesta.body as string[]).indexOf(STACK_A);
+      const indiceZ = (respuesta.body as string[]).indexOf(STACK_Z);
+      expect(indiceA).toBeGreaterThanOrEqual(0);
+      expect(indiceZ).toBeGreaterThanOrEqual(0);
+      expect(indiceA).toBeLessThan(indiceZ); // orden alfabético: "Alfa" < "Zulu"
+      expect((respuesta.body as string[]).filter((v) => v === STACK_A)).toHaveLength(1);
+      expect((respuesta.body as string[]).filter((v) => v === STACK_Z)).toHaveLength(1);
     });
 
     it('al consultar el detalle de la aplicación, devuelve los varios valores de stack técnico', async () => {
@@ -128,7 +146,7 @@ describe('Plataforma — Registro de Aplicaciones (e2e)', () => {
         .set('Authorization', `Bearer ${tokenConPermisos}`)
         .expect(200);
 
-      expect(respuesta.body.stackTecnico).toEqual(['NestJS', 'Prisma']);
+      expect(respuesta.body.stackTecnico).toEqual([STACK_Z, STACK_A]);
     });
 
     it('rechaza (400) un stackTecnico que no es un array', async () => {
