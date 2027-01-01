@@ -104,11 +104,21 @@ describe('Plataforma — Registro de Aplicaciones (e2e)', () => {
       const respuesta = await request(app.getHttpServer())
         .post('/api/platform/aplicaciones')
         .set('Authorization', `Bearer ${tokenConPermisos}`)
-        .send({ nombre: 'E2E Sistema del Sol', stackTecnico: 'NestJS + Prisma' })
+        .send({ nombre: 'E2E Sistema del Sol', stackTecnico: ['NestJS', 'Prisma'] })
         .expect(201);
 
       aplicacionId = respuesta.body.id;
       expect(respuesta.body.activo).toBe(true);
+      expect(respuesta.body.stackTecnico).toEqual(['NestJS', 'Prisma']);
+    });
+
+    it('devuelve los valores de stack técnico ya usados, únicos y ordenados', async () => {
+      const respuesta = await request(app.getHttpServer())
+        .get('/api/platform/aplicaciones/valores-stack-tecnico')
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+
+      expect(respuesta.body).toEqual(expect.arrayContaining(['NestJS', 'Prisma']));
     });
 
     it('rechaza (400) crear otra aplicación con el mismo nombre', async () => {

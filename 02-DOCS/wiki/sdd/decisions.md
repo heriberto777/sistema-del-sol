@@ -129,3 +129,33 @@ no decisiones nuevas:
 aplicar correctamente decisiones ya tomadas (disciplina de tests, paginar listados que
 crecen sin límite). Se re-corre `analyze` tras la corrección antes de pasar a
 `implement`.
+
+## 2027-01-01 — stackTecnico: de texto libre a lista buscable/creable (registro-aplicaciones)
+
+**Contexto:** con el módulo ya en producción, el usuario pidió poder cargar varios
+valores de "Stack técnico" a la vez, buscables escribiendo, con opción de crear uno
+nuevo en el mismo input (no solo texto libre suelto).
+
+**Opciones evaluadas:**
+1. Mantener `stackTecnico: String?` y usar el mismo patrón ya existente de
+   `AplicacionConexion.variablesEntorno` (texto separado por coma, sin componente
+   propio).
+2. `stackTecnico: String[]` + componente nuevo reusable (`SelectorMultipleConCrear`)
+   con búsqueda local sobre sugerencias + alta inline del valor tipeado.
+
+**Decisión:** opción 2. Rama nueva `feature/aplicaciones-stack-tecnico` (cortada desde
+`feature/registro-aplicaciones`, que ya está en producción — confirmado con el usuario,
+nunca decidido solo). Nuevo endpoint `GET /platform/aplicaciones/valores-stack-tecnico`
+(valores únicos ya usados en el catálogo, para alimentar las sugerencias) registrado
+antes de `:id` en el controller para que Nest no lo confunda con un id.
+
+**Por qué:** el patrón de coma-separada ya existente alcanza para "variables de
+entorno" (un campo secundario dentro de un modal), pero el usuario pidió
+explícitamente una lista buscable con creación inline — suficientemente distinto como
+para justificar un componente propio en vez de forzar el patrón viejo.
+
+**Migración de datos:** confirmado con el usuario que ningún registro en producción
+tenía `stackTecnico` cargado todavía — la migración (`ALTER COLUMN ... TYPE TEXT[]
+USING (...)`) de todas formas preserva cualquier valor existente como único elemento
+de la lista nueva (y NULL como lista vacía), por si hubiera datos de prueba locales,
+en vez de asumir un delimitador (coma) que nadie confirmó.

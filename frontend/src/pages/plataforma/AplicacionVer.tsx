@@ -10,6 +10,7 @@ import { Button } from '../../components/atoms/Button/Button';
 import { Badge } from '../../components/atoms/Badge/Badge';
 import { Select } from '../../components/atoms/Select/Select';
 import { FormField } from '../../components/molecules/FormField/FormField';
+import { SelectorMultipleConCrear } from '../../components/molecules/SelectorMultipleConCrear/SelectorMultipleConCrear';
 import { Tabs, type Pestana } from '../../components/molecules/Tabs/Tabs';
 import { RowActionsMenu } from '../../components/molecules/RowActionsMenu/RowActionsMenu';
 import { ConfirmModal } from '../../components/molecules/ConfirmModal/ConfirmModal';
@@ -54,7 +55,7 @@ interface Aplicacion {
   nombre: string;
   descripcion: string | null;
   repositorioUrl: string | null;
-  stackTecnico: string | null;
+  stackTecnico: string[];
   activo: boolean;
   conexiones: Conexion[];
   objetosBd: ObjetoBd[];
@@ -111,14 +112,19 @@ export function AplicacionVer() {
   const [nombre, setNombre] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [repositorioUrl, setRepositorioUrl] = useState('');
-  const [stackTecnico, setStackTecnico] = useState('');
+  const [stackTecnico, setStackTecnico] = useState<string[]>([]);
+
+  const { data: sugerenciasStack = [] } = useQuery({
+    queryKey: ['platform-aplicaciones-stack-tecnico'],
+    queryFn: async () => (await platformApiClient.get<string[]>('/platform/aplicaciones/valores-stack-tecnico')).data,
+  });
 
   useEffect(() => {
     if (aplicacion && !cargado) {
       setNombre(aplicacion.nombre);
       setDescripcion(aplicacion.descripcion ?? '');
       setRepositorioUrl(aplicacion.repositorioUrl ?? '');
-      setStackTecnico(aplicacion.stackTecnico ?? '');
+      setStackTecnico(aplicacion.stackTecnico);
       setCargado(true);
     }
   }, [aplicacion, cargado]);
@@ -132,7 +138,7 @@ export function AplicacionVer() {
         nombre,
         descripcion: descripcion || undefined,
         repositorioUrl: repositorioUrl || undefined,
-        stackTecnico: stackTecnico || undefined,
+        stackTecnico,
       }),
     onSuccess: () => {
       confirmarGuardado();
@@ -341,7 +347,18 @@ export function AplicacionVer() {
           {editando ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormField id="ver-nombre" label="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} required />
-              <FormField id="ver-stack" label="Stack técnico" value={stackTecnico} onChange={(e) => setStackTecnico(e.target.value)} />
+              <div className="flex flex-col gap-1">
+                <label htmlFor="ver-stack" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  Stack técnico
+                </label>
+                <SelectorMultipleConCrear
+                  id="ver-stack"
+                  valores={stackTecnico}
+                  onCambiar={setStackTecnico}
+                  sugerencias={sugerenciasStack}
+                  placeholder="Ej. NestJS, Prisma, PostgreSQL…"
+                />
+              </div>
               <div className="sm:col-span-2">
                 <FormField id="ver-repo" label="URL del repositorio" value={repositorioUrl} onChange={(e) => setRepositorioUrl(e.target.value)} />
               </div>
@@ -362,7 +379,20 @@ export function AplicacionVer() {
             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <dt className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Stack técnico</dt>
-                <dd className="text-sm text-slate-900 dark:text-slate-100">{aplicacion.stackTecnico ?? '—'}</dd>
+                <dd className="flex flex-wrap gap-1.5 text-sm text-slate-900 dark:text-slate-100">
+                  {aplicacion.stackTecnico.length > 0 ? (
+                    aplicacion.stackTecnico.map((valor) => (
+                      <span
+                        key={valor}
+                        className="rounded-full bg-sol-50 px-2.5 py-0.5 text-xs font-medium text-sol-700 dark:bg-sol-900/30 dark:text-sol-300"
+                      >
+                        {valor}
+                      </span>
+                    ))
+                  ) : (
+                    <span>—</span>
+                  )}
+                </dd>
               </div>
               <div>
                 <dt className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Repositorio</dt>

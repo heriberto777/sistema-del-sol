@@ -20,7 +20,7 @@ interface CambioResumen {
 interface AplicacionRow {
   id: string;
   nombre: string;
-  stackTecnico: string | null;
+  stackTecnico: string[];
   activo: boolean;
   _count: { conexiones: number; objetosBd: number; documentos: number };
   cambios: CambioResumen[];
@@ -87,7 +87,9 @@ export function PlataformaAplicaciones() {
                   >
                     <td className="px-5 py-3">
                       <p className="font-medium text-slate-900 dark:text-slate-100">{aplicacion.nombre}</p>
-                      {aplicacion.stackTecnico && <p className="text-xs text-slate-400">{aplicacion.stackTecnico}</p>}
+                      {aplicacion.stackTecnico.length > 0 && (
+                        <p className="text-xs text-slate-400">{aplicacion.stackTecnico.join(', ')}</p>
+                      )}
                     </td>
                     <td className="px-5 py-3 text-slate-600 dark:text-slate-300">{aplicacion._count.conexiones}</td>
                     <td className="px-5 py-3 text-slate-600 dark:text-slate-300">{aplicacion._count.objetosBd}</td>

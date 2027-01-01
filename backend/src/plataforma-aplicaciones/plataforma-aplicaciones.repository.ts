@@ -39,15 +39,30 @@ export class PlataformaAplicacionesRepository {
     return this.prisma.aplicacion.findUnique({ where: { nombre } });
   }
 
-  crearAplicacion(data: { nombre: string; descripcion?: string; repositorioUrl?: string; stackTecnico?: string }) {
+  crearAplicacion(data: { nombre: string; descripcion?: string; repositorioUrl?: string; stackTecnico?: string[] }) {
     return this.prisma.aplicacion.create({ data });
   }
 
   actualizarAplicacion(
     id: string,
-    data: { nombre?: string; descripcion?: string; repositorioUrl?: string; stackTecnico?: string; activo?: boolean },
+    data: { nombre?: string; descripcion?: string; repositorioUrl?: string; stackTecnico?: string[]; activo?: boolean },
   ) {
     return this.prisma.aplicacion.update({ where: { id }, data });
+  }
+
+  /**
+   * Valores únicos de stackTecnico ya usados en el catálogo — sugerencias
+   * para el selector múltiple del frontend. Volumen chico (catálogo de un
+   * solo dueño, ver spec) — traer todas las filas y deduplicar en memoria
+   * es más simple que un `unnest` de Postgres y no tiene costo real aquí.
+   */
+  async valoresStackTecnicoUnicos(): Promise<string[]> {
+    const filas = await this.prisma.aplicacion.findMany({ select: { stackTecnico: true } });
+    const unicos = new Set<string>();
+    for (const fila of filas) {
+      for (const valor of fila.stackTecnico) unicos.add(valor);
+    }
+    return Array.from(unicos).sort((a, b) => a.localeCompare(b));
   }
 
   eliminarAplicacion(id: string) {
