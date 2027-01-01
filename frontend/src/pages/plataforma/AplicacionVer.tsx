@@ -22,6 +22,22 @@ import { AplicacionRegistrarCambioModal } from '../../components/organisms/Aplic
 import { useHayCambios } from '../../hooks/useHayCambios';
 import { PaginaResultado } from '../../types/pagina-resultado';
 
+type EstadoVerificacionConexion = 'SIN_VERIFICAR' | 'OK' | 'FALLO' | 'MANUAL';
+
+const TONO_VERIFICACION: Record<EstadoVerificacionConexion, 'neutro' | 'exito' | 'peligro' | 'info'> = {
+  SIN_VERIFICAR: 'neutro',
+  OK: 'exito',
+  FALLO: 'peligro',
+  MANUAL: 'info',
+};
+
+const ETIQUETA_VERIFICACION: Record<EstadoVerificacionConexion, string> = {
+  SIN_VERIFICAR: 'Sin verificar',
+  OK: 'OK',
+  FALLO: 'Falló',
+  MANUAL: 'Verificada (manual)',
+};
+
 interface Conexion {
   id: string;
   nombre: string;
@@ -31,6 +47,9 @@ interface Conexion {
   variablesEntorno: string[];
   notas: string | null;
   activo: boolean;
+  ultimaVerificacionFecha: string | null;
+  ultimaVerificacionEstado: EstadoVerificacionConexion;
+  ultimaVerificacionNota: string | null;
 }
 
 interface ObjetoBd {
@@ -187,6 +206,24 @@ export function AplicacionVer() {
       setBorrandoConexion(null);
       invalidar();
     },
+  });
+
+  const verificarConexion = useMutation({
+    mutationFn: async (conexionId: string) => platformApiClient.post(`/platform/aplicaciones/${id}/conexiones/${conexionId}/verificar`),
+    onSuccess: () => {
+      setErrorConexion(null);
+      invalidar();
+    },
+    onError: (err) => setErrorConexion(mensajeErrorApi(err, 'No se pudo verificar la conexión.')),
+  });
+
+  const marcarConexionVerificadaManual = useMutation({
+    mutationFn: async (conexionId: string) => platformApiClient.post(`/platform/aplicaciones/${id}/conexiones/${conexionId}/verificar-manual`),
+    onSuccess: () => {
+      setErrorConexion(null);
+      invalidar();
+    },
+    onError: (err) => setErrorConexion(mensajeErrorApi(err, 'No se pudo marcar la conexión como verificada.')),
   });
 
   // ---------- Objetos de BD ----------
@@ -425,6 +462,11 @@ export function AplicacionVer() {
             </Button>
           }
         >
+          {errorConexion && (
+            <p className="border-b border-red-200 bg-red-50 px-5 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+              {errorConexion}
+            </p>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-slate-500 dark:bg-slate-900/60 dark:text-slate-400">
@@ -433,7 +475,8 @@ export function AplicacionVer() {
                   <th className="px-5 py-3 font-medium">Tipo</th>
                   <th className="px-5 py-3 font-medium">Entorno</th>
                   <th className="px-5 py-3 font-medium">Host</th>
-                  <th className="px-5 py-3 font-medium">Estado</th>
+                  <th className="px-5 py-3 font-medium">Activa</th>
+                  <th className="px-5 py-3 font-medium">Verificación</th>
                   <th className="px-5 py-3"></th>
                 </tr>
               </thead>
@@ -447,10 +490,26 @@ export function AplicacionVer() {
                     <td className="px-5 py-3">
                       <Badge tono={conexion.activo ? 'exito' : 'neutro'}>{conexion.activo ? 'ACTIVA' : 'INACTIVA'}</Badge>
                     </td>
+                    <td className="px-5 py-3">
+                      <div className="flex flex-col gap-0.5" title={conexion.ultimaVerificacionNota ?? undefined}>
+                        <Badge tono={TONO_VERIFICACION[conexion.ultimaVerificacionEstado]}>
+                          {ETIQUETA_VERIFICACION[conexion.ultimaVerificacionEstado]}
+                        </Badge>
+                        {conexion.ultimaVerificacionFecha && (
+                          <span className="text-xs text-slate-400">
+                            {new Date(conexion.ultimaVerificacionFecha).toLocaleString('es-DO')}
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td className="px-5 py-3 text-right">
                       <RowActionsMenu
                         acciones={[
                           { etiqueta: 'Editar', onClick: () => setModalConexion(conexion) },
+                          ...(conexion.host
+                            ? [{ etiqueta: 'Verificar ahora', onClick: () => verificarConexion.mutate(conexion.id) }]
+                            : []),
+                          { etiqueta: 'Marcar verificada', onClick: () => marcarConexionVerificadaManual.mutate(conexion.id) },
                           { etiqueta: 'Eliminar', tono: 'peligro', onClick: () => setBorrandoConexion(conexion) },
                         ]}
                       />
@@ -459,7 +518,7 @@ export function AplicacionVer() {
                 ))}
                 {aplicacion.conexiones.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-5 py-6 text-center text-slate-400">
+                    <td colSpan={7} className="px-5 py-6 text-center text-slate-400">
                       Todavía no hay conexiones registradas.
                     </td>
                   </tr>

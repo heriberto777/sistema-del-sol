@@ -2,7 +2,7 @@ import clsx from 'clsx';
 
 interface BadgeProps {
   children: React.ReactNode;
-  tono?: 'neutro' | 'exito' | 'advertencia' | 'peligro';
+  tono?: 'neutro' | 'exito' | 'advertencia' | 'peligro' | 'info';
 }
 
 const TONOS: Record<NonNullable<BadgeProps['tono']>, string> = {
@@ -10,6 +10,7 @@ const TONOS: Record<NonNullable<BadgeProps['tono']>, string> = {
   exito: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300',
   advertencia: 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-300',
   peligro: 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300',
+  info: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300',
 };
 
 export function Badge({ children, tono = 'neutro' }: BadgeProps) {
