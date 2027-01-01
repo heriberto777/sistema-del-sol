@@ -160,3 +160,12 @@ pero no escrito en el spec) y resuelto. Respuestas horneadas en el cuerpo del sp
   corrida son casos de prueba intencionales del propio diseño — nunca
   bloquean la venta que los origina, ver CLAUDE.md).
 - decisión: ninguna pendiente. Todas las tareas T001-T014 completas.
+
+## Merge con main — 2026-12-31 (previo a ship)
+- status: complete
+- contexto: PR abierto reporto conflictos contra main (que avanzo con PR #3..#8 mientras esta rama estaba en curso)
+- conflicto 1: backend/prisma/schema.prisma — ambas ramas agregaron un modelo nuevo justo despues de `model ReporteTenant` (Aplicacion* aqui, ReporteTenantMensaje en main). Resuelto concatenando ambos bloques, sin perdida de ninguno.
+- conflicto 2: 02-DOCS/wiki/index.md (add/add) — esta rama creo un index.md simple antes de que existiera el formato OKF del harness-scaffold (mergeado despues en main). Resuelto conservando el formato OKF de main y fusionando ahi las entradas de sdd/ de esta feature + actualizando la fila de constitution (v1.0.0 ratificada, ya no borrador).
+- controles tras la fusion: `prisma validate`/`generate` OK, `pnpm build:all` limpio, `pnpm lint` 0 errores, tests unitarios 2411/2412 (ver hallazgo abajo), e2e 291/291 (9 suites, incluye reportes-tenant y plataforma-aplicaciones nuevos de ambos lados)
+- hallazgo incidental (no corregido, fuera de alcance): `backend/src/nomina/ausencias.service.spec.ts` → "crear VACACIONES rechaza con 400 si excede el balance disponible" falla con la fecha real del sistema (2026-12-31) porque `calcularBalanceVacaciones` (vacaciones.util.ts) usa `new Date()` sin mockear como default de `ahora`, y el test asume "años cumplidos" fijos calculados a una fecha de 2026-09-01. Confirmado preexistente: ultimo commit que toca ese archivo/servicio es `11c1c62`, anterior a esta feature y a los commits mergeados de main. No se corrige aqui — pertenece a nomina, sin relacion con registro-aplicaciones.
+- commit: 13a7335 (merge)
