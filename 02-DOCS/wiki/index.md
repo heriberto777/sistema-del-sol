@@ -79,6 +79,7 @@ de hoy.
 | [Plan técnico: aplicaciones-vinculo-app-a-app](sdd/plans/aplicaciones-vinculo-app-a-app.md) | Arquitectura, contratos, tareas T001-T008 | 2027-01-01 | — |
 | [Analyze (gate pre-implement): aplicaciones-vinculo-app-a-app](sdd/analysis/aplicaciones-vinculo-app-a-app.md) | GATE: PASS, 0 hallazgos | 2027-01-01 | — |
 | [Progress: aplicaciones-vinculo-app-a-app](sdd/progress/aplicaciones-vinculo-app-a-app.md) | T001-T008 cerradas, verificado en vivo en navegador | 2027-01-01 | — |
+| [Spec: Alertas de documentación vencida de Aplicacion](sdd/specs/aplicaciones-documentacion-vencida.md) | Approved — 3/4 del backlog de mejoras de Aplicaciones | 2027-01-01 | — |
 
 > **Score**: composite quality score (inbound links, source count, cited count,
 > freshness; minus conflicts and orphan penalty). Regenerated on every
