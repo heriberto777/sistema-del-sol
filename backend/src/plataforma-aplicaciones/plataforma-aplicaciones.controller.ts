@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { PlataformaAplicacionesService } from './plataforma-aplicaciones.service';
 import { CrearAplicacionDto } from './dto/crear-aplicacion.dto';
@@ -82,12 +82,14 @@ export class PlataformaAplicacionesController {
   }
 
   @Post(':id/conexiones/:conexionId/verificar')
+  @HttpCode(200)
   @PlatformPermissions('platform.aplicaciones.gestionar')
   verificarConexion(@Param('id') id: string, @Param('conexionId') conexionId: string) {
     return this.service.verificarConexion(id, conexionId);
   }
 
   @Post(':id/conexiones/:conexionId/verificar-manual')
+  @HttpCode(200)
   @PlatformPermissions('platform.aplicaciones.gestionar')
   marcarConexionVerificadaManual(@Param('id') id: string, @Param('conexionId') conexionId: string) {
     return this.service.marcarConexionVerificadaManual(id, conexionId);
