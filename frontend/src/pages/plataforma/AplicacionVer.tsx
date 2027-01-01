@@ -69,6 +69,27 @@ interface Documento {
   notas: string | null;
 }
 
+interface VinculoSaliente {
+  id: string;
+  destinoId: string;
+  nota: string | null;
+  destino: { id: string; nombre: string };
+}
+
+interface VinculoEntrante {
+  id: string;
+  origenId: string;
+  nota: string | null;
+  origen: { id: string; nombre: string };
+}
+
+interface NodoCascada {
+  aplicacionId: string;
+  nombre: string;
+  saltos: number;
+  camino: Array<{ aplicacionId: string; nombre: string; nota: string | null }>;
+}
+
 interface Aplicacion {
   id: string;
   nombre: string;
@@ -79,6 +100,8 @@ interface Aplicacion {
   conexiones: Conexion[];
   objetosBd: ObjetoBd[];
   documentos: Documento[];
+  vinculosComoOrigen: VinculoSaliente[];
+  vinculosComoDestino: VinculoEntrante[];
 }
 
 interface Cambio {
@@ -93,7 +116,7 @@ interface Cambio {
   conexionesTocadas: { id: string; conexionId: string | null; nombreConexionSnapshot: string }[];
 }
 
-type PestanaId = 'resumen' | 'conexiones' | 'objetos-bd' | 'documentos' | 'bitacora';
+type PestanaId = 'resumen' | 'conexiones' | 'objetos-bd' | 'documentos' | 'bitacora' | 'vinculos';
 
 const PESTANAS: readonly Pestana<PestanaId>[] = [
   { id: 'resumen', etiqueta: 'Resumen' },
@@ -101,6 +124,7 @@ const PESTANAS: readonly Pestana<PestanaId>[] = [
   { id: 'objetos-bd', etiqueta: 'Objetos de BD' },
   { id: 'documentos', etiqueta: 'Documentos' },
   { id: 'bitacora', etiqueta: 'Bitácora de cambios' },
+  { id: 'vinculos', etiqueta: 'Vínculos' },
 ];
 
 export function AplicacionVer() {
@@ -318,6 +342,65 @@ export function AplicacionVer() {
       }, 0);
     },
     onError: (err) => setErrorCambio(mensajeErrorApi(err, 'No se pudo registrar el cambio.')),
+  });
+
+  // ---------- Vínculos app-a-app ----------
+  const [nuevoDestinoId, setNuevoDestinoId] = useState('');
+  const [nuevaNota, setNuevaNota] = useState('');
+  const [editandoVinculoId, setEditandoVinculoId] = useState<string | null>(null);
+  const [notaEditada, setNotaEditada] = useState('');
+  const [borrandoVinculo, setBorrandoVinculo] = useState<VinculoSaliente | null>(null);
+  const [errorVinculo, setErrorVinculo] = useState<string | null>(null);
+
+  const { data: catalogoAplicaciones = [] } = useQuery({
+    queryKey: ['platform-aplicaciones-catalogo-selector'],
+    queryFn: async () =>
+      (await platformApiClient.get<PaginaResultado<{ id: string; nombre: string }>>('/platform/aplicaciones', { params: { tamanoPagina: 200 } }))
+        .data.datos,
+    enabled: pestana === 'vinculos',
+  });
+
+  const { data: cascada } = useQuery({
+    queryKey: ['platform-aplicacion-cascada', id],
+    queryFn: async () =>
+      (await platformApiClient.get<{ dependeDe: NodoCascada[]; dependientes: NodoCascada[] }>(`/platform/aplicaciones/${id}/cascada`)).data,
+    enabled: pestana === 'vinculos',
+  });
+
+  function invalidarVinculos() {
+    setTimeout(() => {
+      queryClient.invalidateQueries({ queryKey: ['platform-aplicacion', id] });
+      queryClient.invalidateQueries({ queryKey: ['platform-aplicacion-cascada', id] });
+    }, 0);
+  }
+
+  const crearVinculo = useMutation({
+    mutationFn: async () => platformApiClient.post(`/platform/aplicaciones/${id}/vinculos`, { destinoId: nuevoDestinoId, nota: nuevaNota || undefined }),
+    onSuccess: () => {
+      setNuevoDestinoId('');
+      setNuevaNota('');
+      setErrorVinculo(null);
+      invalidarVinculos();
+    },
+    onError: (err) => setErrorVinculo(mensajeErrorApi(err, 'No se pudo crear el vínculo.')),
+  });
+
+  const actualizarVinculo = useMutation({
+    mutationFn: async (vinculoId: string) => platformApiClient.patch(`/platform/aplicaciones/${id}/vinculos/${vinculoId}`, { nota: notaEditada || undefined }),
+    onSuccess: () => {
+      setEditandoVinculoId(null);
+      setErrorVinculo(null);
+      invalidarVinculos();
+    },
+    onError: (err) => setErrorVinculo(mensajeErrorApi(err, 'No se pudo actualizar el vínculo.')),
+  });
+
+  const eliminarVinculo = useMutation({
+    mutationFn: async (vinculoId: string) => platformApiClient.delete(`/platform/aplicaciones/${id}/vinculos/${vinculoId}`),
+    onSuccess: () => {
+      setBorrandoVinculo(null);
+      invalidarVinculos();
+    },
   });
 
   if (!aplicacion) {
@@ -695,6 +778,137 @@ export function AplicacionVer() {
         </Card>
       )}
 
+      {pestana === 'vinculos' && (
+        <div className="space-y-4">
+          <Card titulo="Nuevo vínculo" descripcion="Esta aplicación depende de…">
+            {errorVinculo && (
+              <p className="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+                {errorVinculo}
+              </p>
+            )}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="flex-1">
+                <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">Depende de</label>
+                <Select value={nuevoDestinoId} onChange={(e) => setNuevoDestinoId(e.target.value)}>
+                  <option value="">Elegir aplicación…</option>
+                  {catalogoAplicaciones
+                    .filter((a) => a.id !== id)
+                    .map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.nombre}
+                      </option>
+                    ))}
+                </Select>
+              </div>
+              <div className="flex-1">
+                <FormField
+                  label="Nota (opcional)"
+                  value={nuevaNota}
+                  onChange={(e) => setNuevaNota(e.target.value)}
+                  placeholder="vía su API"
+                />
+              </div>
+              <Button disabled={!nuevoDestinoId || crearVinculo.isPending} onClick={() => crearVinculo.mutate()}>
+                Agregar
+              </Button>
+            </div>
+          </Card>
+
+          <Card sinPadding titulo="Depende de" descripcion="Vínculos directos declarados desde esta aplicación">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {aplicacion.vinculosComoOrigen.map((v) => (
+                <div key={v.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{v.destino.nombre}</p>
+                    {editandoVinculoId === v.id ? (
+                      <div className="mt-2 flex items-center gap-2">
+                        <input
+                          className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 outline-none focus:border-sol-500 focus:ring-2 focus:ring-sol-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                          value={notaEditada}
+                          onChange={(e) => setNotaEditada(e.target.value)}
+                        />
+                        <Button onClick={() => actualizarVinculo.mutate(v.id)} disabled={actualizarVinculo.isPending}>
+                          Guardar
+                        </Button>
+                        <Button variante="secundario" onClick={() => setEditandoVinculoId(null)}>
+                          Cancelar
+                        </Button>
+                      </div>
+                    ) : (
+                      v.nota && <p className="text-xs text-slate-400">{v.nota}</p>
+                    )}
+                  </div>
+                  {editandoVinculoId !== v.id && (
+                    <RowActionsMenu
+                      acciones={[
+                        {
+                          etiqueta: 'Editar',
+                          onClick: () => {
+                            setEditandoVinculoId(v.id);
+                            setNotaEditada(v.nota ?? '');
+                          },
+                        },
+                        { etiqueta: 'Eliminar', tono: 'peligro', onClick: () => setBorrandoVinculo(v) },
+                      ]}
+                    />
+                  )}
+                </div>
+              ))}
+              {aplicacion.vinculosComoOrigen.length === 0 && (
+                <p className="px-5 py-6 text-center text-slate-400">Esta aplicación no depende de ninguna otra (directamente).</p>
+              )}
+            </div>
+          </Card>
+
+          <Card sinPadding titulo="Aplicaciones que dependen de esta" descripcion="Vínculo directo — el borrado/edición se gestiona desde el origen">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {aplicacion.vinculosComoDestino.map((v) => (
+                <div key={v.id} className="px-5 py-3">
+                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">{v.origen.nombre}</p>
+                  {v.nota && <p className="text-xs text-slate-400">{v.nota}</p>}
+                </div>
+              ))}
+              {aplicacion.vinculosComoDestino.length === 0 && (
+                <p className="px-5 py-6 text-center text-slate-400">Ninguna otra aplicación del catálogo depende de esta (directamente).</p>
+              )}
+            </div>
+          </Card>
+
+          <Card titulo="Impacto en cascada" descripcion="Incluye dependencias indirectas (transitivas)">
+            <div className="grid gap-6 sm:grid-cols-2">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">De qué depende (directo e indirecto)</h3>
+                <ul className="mt-2 space-y-1.5">
+                  {(cascada?.dependeDe ?? []).map((n) => (
+                    <li key={n.aplicacionId} className="text-sm text-slate-900 dark:text-slate-100">
+                      {n.nombre}
+                      <span className="ml-2 text-xs text-slate-400">
+                        {n.saltos === 1 ? 'directo' : `${n.saltos} saltos — vía ${n.camino.slice(0, -1).map((c) => c.nombre).join(', ')}`}
+                      </span>
+                    </li>
+                  ))}
+                  {(cascada?.dependeDe.length ?? 0) === 0 && <li className="text-sm text-slate-400">Ninguna.</li>}
+                </ul>
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">Quién depende de esta (directo e indirecto)</h3>
+                <ul className="mt-2 space-y-1.5">
+                  {(cascada?.dependientes ?? []).map((n) => (
+                    <li key={n.aplicacionId} className="text-sm text-slate-900 dark:text-slate-100">
+                      {n.nombre}
+                      <span className="ml-2 text-xs text-slate-400">
+                        {n.saltos === 1 ? 'directo' : `${n.saltos} saltos — vía ${n.camino.slice(0, -1).map((c) => c.nombre).join(', ')}`}
+                      </span>
+                    </li>
+                  ))}
+                  {(cascada?.dependientes.length ?? 0) === 0 && <li className="text-sm text-slate-400">Ninguna.</li>}
+                </ul>
+              </div>
+            </div>
+          </Card>
+        </div>
+      )}
+
       {modalConexion && (
         <AplicacionConexionModal
           valoresIniciales={
@@ -800,6 +1014,16 @@ export function AplicacionVer() {
           confirmando={eliminarDocumento.isPending}
           onConfirmar={() => eliminarDocumento.mutate(borrandoDocumento.id)}
           onCancelar={() => setBorrandoDocumento(null)}
+        />
+      )}
+
+      {borrandoVinculo && (
+        <ConfirmModal
+          titulo="Eliminar vínculo"
+          descripcion={`¿Eliminar el vínculo con "${borrandoVinculo.destino.nombre}"?`}
+          confirmando={eliminarVinculo.isPending}
+          onConfirmar={() => eliminarVinculo.mutate(borrandoVinculo.id)}
+          onCancelar={() => setBorrandoVinculo(null)}
         />
       )}
 
