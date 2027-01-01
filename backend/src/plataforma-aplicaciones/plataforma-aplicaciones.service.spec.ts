@@ -36,6 +36,11 @@ describe('PlataformaAplicacionesService', () => {
       eliminarDocumento: jest.fn(),
       registrarCambio: jest.fn(),
       listarHistorial: jest.fn(),
+      crearOActualizarVinculo: jest.fn(),
+      buscarVinculoPorId: jest.fn(),
+      actualizarNotaVinculo: jest.fn(),
+      eliminarVinculo: jest.fn(),
+      listarTodosLosVinculos: jest.fn(),
     } as unknown as jest.Mocked<PlataformaAplicacionesRepository>;
     service = new PlataformaAplicacionesService(repository);
   });
@@ -221,6 +226,73 @@ describe('PlataformaAplicacionesService', () => {
 
       expect(repository.listarHistorial).toHaveBeenCalledWith('a1', { skip: 10, take: 10 });
       expect(resultado).toEqual({ datos: [{ id: 'cambio1' }], total: 1, pagina: 2, tamanoPagina: 10 });
+    });
+  });
+
+  describe('crearVinculo', () => {
+    it('rechaza (400) la autorreferencia sin tocar el repositorio', async () => {
+      await expect(service.crearVinculo('a1', { destinoId: 'a1' })).rejects.toThrow(BadRequestException);
+      expect(repository.buscarAplicacionPorId).not.toHaveBeenCalled();
+      expect(repository.crearOActualizarVinculo).not.toHaveBeenCalled();
+    });
+
+    it('rechaza (404) si la aplicación destino no existe', async () => {
+      repository.buscarAplicacionPorId.mockResolvedValueOnce({ id: 'a1' } as never).mockResolvedValueOnce(null);
+
+      await expect(service.crearVinculo('a1', { destinoId: 'a2' })).rejects.toThrow(NotFoundException);
+      expect(repository.crearOActualizarVinculo).not.toHaveBeenCalled();
+    });
+
+    it('crea (o actualiza) el vínculo con la nota dada', async () => {
+      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'x' } as never);
+      repository.crearOActualizarVinculo.mockResolvedValue({ id: 'v1' } as never);
+
+      const resultado = await service.crearVinculo('a1', { destinoId: 'a2', nota: 'vía su API' });
+
+      expect(repository.crearOActualizarVinculo).toHaveBeenCalledWith('a1', 'a2', 'vía su API');
+      expect(resultado).toEqual({ id: 'v1' });
+    });
+  });
+
+  describe('actualizarVinculo / eliminarVinculo', () => {
+    it('rechaza (404) si el vínculo pertenece a OTRA aplicación como origen', async () => {
+      repository.buscarVinculoPorId.mockResolvedValue({ id: 'v1', origenId: 'otra-app' } as never);
+
+      await expect(service.actualizarVinculo('a1', 'v1', { nota: 'x' })).rejects.toThrow(NotFoundException);
+      await expect(service.eliminarVinculo('a1', 'v1')).rejects.toThrow(NotFoundException);
+      expect(repository.actualizarNotaVinculo).not.toHaveBeenCalled();
+      expect(repository.eliminarVinculo).not.toHaveBeenCalled();
+    });
+
+    it('actualiza la nota cuando el vínculo sí pertenece a la aplicación', async () => {
+      repository.buscarVinculoPorId.mockResolvedValue({ id: 'v1', origenId: 'a1' } as never);
+      repository.actualizarNotaVinculo.mockResolvedValue({ id: 'v1', nota: 'nueva nota' } as never);
+
+      const resultado = await service.actualizarVinculo('a1', 'v1', { nota: 'nueva nota' });
+
+      expect(repository.actualizarNotaVinculo).toHaveBeenCalledWith('v1', 'nueva nota');
+      expect(resultado).toEqual({ id: 'v1', nota: 'nueva nota' });
+    });
+  });
+
+  describe('obtenerCascada', () => {
+    it('rechaza (404) si la aplicación no existe', async () => {
+      repository.buscarAplicacionPorId.mockResolvedValue(null);
+
+      await expect(service.obtenerCascada('a1')).rejects.toThrow(NotFoundException);
+    });
+
+    it('calcula dependeDe y dependientes a partir de TODOS los vínculos del catálogo', async () => {
+      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'a1' } as never);
+      repository.listarTodosLosVinculos.mockResolvedValue([
+        { origenId: 'a1', destinoId: 'a2', origenNombre: 'A1', destinoNombre: 'A2', nota: null },
+        { origenId: 'a3', destinoId: 'a1', origenNombre: 'A3', destinoNombre: 'A1', nota: null },
+      ]);
+
+      const resultado = await service.obtenerCascada('a1');
+
+      expect(resultado.dependeDe.map((n) => n.aplicacionId)).toEqual(['a2']);
+      expect(resultado.dependientes.map((n) => n.aplicacionId)).toEqual(['a3']);
     });
   });
 });

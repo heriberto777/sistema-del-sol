@@ -10,8 +10,11 @@ import { ActualizarObjetoBdDto } from './dto/actualizar-objeto-bd.dto';
 import { CrearDocumentoDto } from './dto/crear-documento.dto';
 import { ActualizarDocumentoDto } from './dto/actualizar-documento.dto';
 import { RegistrarCambioDto } from './dto/registrar-cambio.dto';
+import { CrearVinculoDto } from './dto/crear-vinculo.dto';
+import { ActualizarVinculoDto } from './dto/actualizar-vinculo.dto';
 import { ListadoQueryDto } from '../common/dto/listado-query.dto';
 import { paginar } from '../common/types/pagina-resultado';
+import { calcularCascada } from './cascada-vinculos.util';
 
 @Injectable()
 export class PlataformaAplicacionesService {
@@ -191,5 +194,43 @@ export class PlataformaAplicacionesService {
     const { pagina, tamanoPagina, skip, take } = paginar(query.pagina, query.tamanoPagina);
     const [datos, total] = await this.repository.listarHistorial(aplicacionId, { skip, take });
     return { datos, total, pagina, tamanoPagina };
+  }
+
+  // ---------- Vinculo ----------
+
+  async crearVinculo(aplicacionId: string, dto: CrearVinculoDto) {
+    if (dto.destinoId === aplicacionId) {
+      throw new BadRequestException('Una aplicación no puede depender de sí misma');
+    }
+    await this.obtenerAplicacion(aplicacionId);
+    await this.obtenerAplicacion(dto.destinoId);
+    return this.repository.crearOActualizarVinculo(aplicacionId, dto.destinoId, dto.nota ?? null);
+  }
+
+  private async validarVinculoPertenece(aplicacionId: string, vinculoId: string) {
+    const vinculo = await this.repository.buscarVinculoPorId(vinculoId);
+    if (!vinculo || vinculo.origenId !== aplicacionId) {
+      throw new NotFoundException('Vínculo no encontrado en esta aplicación');
+    }
+    return vinculo;
+  }
+
+  async actualizarVinculo(aplicacionId: string, vinculoId: string, dto: ActualizarVinculoDto) {
+    await this.validarVinculoPertenece(aplicacionId, vinculoId);
+    return this.repository.actualizarNotaVinculo(vinculoId, dto.nota ?? null);
+  }
+
+  async eliminarVinculo(aplicacionId: string, vinculoId: string) {
+    await this.validarVinculoPertenece(aplicacionId, vinculoId);
+    await this.repository.eliminarVinculo(vinculoId);
+  }
+
+  async obtenerCascada(aplicacionId: string) {
+    await this.obtenerAplicacion(aplicacionId);
+    const aristas = await this.repository.listarTodosLosVinculos();
+    return {
+      dependeDe: calcularCascada(aristas, aplicacionId, 'saliente'),
+      dependientes: calcularCascada(aristas, aplicacionId, 'entrante'),
+    };
   }
 }
