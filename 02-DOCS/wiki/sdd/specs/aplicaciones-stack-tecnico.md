@@ -93,12 +93,17 @@ resto de selectores del catálogo (`ComboboxBusqueda`, paleta sol/slate, modo os
 
 ## How it proves it
 
-- Unitarios de backend (suite completa, sin BD): DTOs validan que `stackTecnico` sea
-  un array de strings.
 - e2e (`plataforma-aplicaciones.e2e-spec.ts`, Postgres real): crear una aplicación con
-  varios valores de stack técnico y confirmar que persisten como array; el endpoint
-  de sugerencias devuelve los valores únicos y ordenados ya usados en el catálogo.
-- Verificación manual en `/plataforma/aplicaciones` (crear/editar con el selector).
+  varios valores de stack técnico y confirmar que persisten como array y se ven en su
+  detalle (`GET /:id`); el envío de un `stackTecnico` que no es array responde 400
+  (valida el DTO realmente, no solo de nombre); el endpoint de sugerencias devuelve
+  los valores únicos y en orden alfabético exacto (no solo "los contiene") ya usados
+  en el catálogo.
+- El comportamiento de búsqueda/filtrado y creación inline dentro del input
+  (`SelectorMultipleConCrear`) no tiene test automatizado — ningún componente de
+  frontend lo tiene todavía en este proyecto (no es una omisión nueva de esta
+  feature). Se prueba por verificación manual en `/plataforma/aplicaciones`
+  (crear/editar con el selector).
 
 ## Behaviour
 

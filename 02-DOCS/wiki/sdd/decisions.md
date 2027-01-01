@@ -184,3 +184,12 @@ algo que no está roto.
 
 **Verificado:** e2e completo, 9/9 suites, 292/292 tests, 52s (antes fallaba
 intermitentemente en esa misma corrida).
+
+**Evidencia adicional (hallazgo de `review` — tests-as-evidence):** el diagnóstico original
+("es timing, no un bug de lógica") no estaba instrumentado. Se corrió
+`jest --config ./test/jest-e2e.json pagos-publicos --detectOpenHandles` en aislado: el único
+handle abierto reportado es `CustomGC` de `@napi-rs/canvas` (binding nativo cargado
+transitivamente por `publicaciones-sociales` al importar `AppModule` completo) — no hay
+conexión de Prisma ni cron sin cerrar. Confirma que el costo es el de bootstrapear/cerrar el
+`AppModule` completo bajo carga, no una fuga de recursos de este módulo; el mismo handle
+aparecería en cualquier otro e2e-spec que importe `AppModule`.

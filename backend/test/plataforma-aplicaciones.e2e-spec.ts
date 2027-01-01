@@ -118,7 +118,25 @@ describe('Plataforma — Registro de Aplicaciones (e2e)', () => {
         .set('Authorization', `Bearer ${tokenConPermisos}`)
         .expect(200);
 
-      expect(respuesta.body).toEqual(expect.arrayContaining(['NestJS', 'Prisma']));
+      // Orden alfabético real (no solo "contiene"): NestJS < Prisma.
+      expect(respuesta.body).toEqual(['NestJS', 'Prisma']);
+    });
+
+    it('al consultar el detalle de la aplicación, devuelve los varios valores de stack técnico', async () => {
+      const respuesta = await request(app.getHttpServer())
+        .get(`/api/platform/aplicaciones/${aplicacionId}`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+
+      expect(respuesta.body.stackTecnico).toEqual(['NestJS', 'Prisma']);
+    });
+
+    it('rechaza (400) un stackTecnico que no es un array', async () => {
+      await request(app.getHttpServer())
+        .post('/api/platform/aplicaciones')
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ nombre: 'E2E Stack Inválido', stackTecnico: 'NestJS + Prisma' })
+        .expect(400);
     });
 
     it('rechaza (400) crear otra aplicación con el mismo nombre', async () => {
