@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { resolverTenantPublicoInmobiliaria } from './resolver-tenant-publico-inmobiliaria';
+import { resolverConfigInmobiliaria } from './resolver-config-inmobiliaria';
 import { ListadoPropiedadesPublicoQueryDto } from './dto/listado-propiedades-publico-query.dto';
 import { CrearAlertaBusquedaDto } from './dto/crear-alerta-busqueda.dto';
 import { paginar } from '../common/types/pagina-resultado';
@@ -24,7 +25,16 @@ export class InmobiliariaPublicaService {
 
   async config(subdominio: string) {
     const tenant = await resolverTenantPublicoInmobiliaria(this.prisma, subdominio);
-    return { nombre: tenant.nombre, logo: tenant.logo };
+    const personalizacion = await resolverConfigInmobiliaria(this.prisma, tenant.id);
+    return {
+      nombre: tenant.nombre,
+      ...personalizacion,
+      // El logo de Inmobiliaria puede ser distinto del logo general del
+      // tenant (mismo criterio que Tienda Online) — si el tenant nunca lo
+      // configuró acá, cae al logo general. Va DESPUÉS del spread para no
+      // quedar pisado por `personalizacion.logo` cuando es undefined.
+      logo: personalizacion.logo ?? tenant.logo,
+    };
   }
 
   async listar(subdominio: string, query: ListadoPropiedadesPublicoQueryDto) {

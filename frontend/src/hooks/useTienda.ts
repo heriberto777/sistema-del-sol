@@ -21,7 +21,12 @@ export type PlantillaTienda =
   | 'OFICIO'
   | 'BAZAR'
   | 'VITRINA'
-  | 'SOLMARKET';
+  | 'SOLMARKET'
+  // Fase 3 de "Tienda Online multi-vertical" — genéricas, para cualquier
+  // vertical no contemplado por las demás (no requieren plugin nuevo,
+  // reusan Producto tal cual).
+  | 'FLEXIBLE'
+  | 'MENU';
 
 /** Plantilla de la pantalla de "pedido realizado" — independiente de `PlantillaTienda` (esa es del catálogo/Home). Ver `pages/tienda/plantillas-pedido/`. */
 export type PlantillaPedidoTienda = 'RECIBO' | 'MARCA' | 'BOUTIQUE' | 'PANEL';

@@ -129,6 +129,8 @@ const PLANTILLAS = [
   { value: 'BAZAR', label: 'Bazar Central (Marketplace · estilo Amazon)' },
   { value: 'VITRINA', label: 'Vitrina Abierta (Marketplace · estilo eBay)' },
   { value: 'SOLMARKET', label: 'Sol Market (Marketplace · dirección propia)' },
+  { value: 'FLEXIBLE', label: 'Ficha Flexible (Genérica · carrito + WhatsApp)' },
+  { value: 'MENU', label: 'Menú (Genérica · restaurante)' },
 ];
 
 const ETIQUETA_MENU: Record<ClaveMenuTienda, string> = {

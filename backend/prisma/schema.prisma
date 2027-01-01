@@ -155,6 +155,7 @@ model Tenant {
   sesionesTrabajoTarea       SesionTrabajoTarea[]
   publicacionesSociales      PublicacionSocial[]
   propiedades                Propiedad[]
+  vehiculos                  Vehiculo[]
   contratosPropiedad         ContratoPropiedad[]
   alertasBusquedaPropiedad   AlertaBusquedaPropiedad[]
   cobrosAlquiler             CobroAlquiler[]
@@ -193,7 +194,7 @@ model PlatformAdmin {
 
   auditLogs                  PlatformAuditLog[]
   pagosPlataformaRegistrados PagoPlataforma[]
-  reportesTenantRespondidos  ReporteTenant[]
+  mensajesReporteTenant      ReporteTenantMensaje[]
 
   @@map("platform_admins")
 }
@@ -825,6 +826,7 @@ model User {
   comentariosDocumento                  ComentarioDocumento[]      @relation("ComentarioDocumentoAutor")
   comentariosDocumentoMencionado         ComentarioDocumento[]      @relation("ComentarioDocumentoMencionado")
   reportesTenant                         ReporteTenant[]
+  mensajesReporteTenant                  ReporteTenantMensaje[]
 
   @@unique([tenantId, email])
   @@map("users")
@@ -2086,6 +2088,7 @@ model Empleado {
   sesionesTrabajoTarea         SesionTrabajoTarea[]
   propiedadesAsignadas         Propiedad[]
   contratosPropiedadComoAgente ContratoPropiedad[]
+  vehiculosAsignados           Vehiculo[]
 
   @@unique([tenantId, cedula])
   @@map("empleados")
@@ -5286,6 +5289,109 @@ model ImagenPropiedad {
   @@map("imagenes_propiedad")
 }
 
+// Plugin Vehículos (plan "Tienda Online multi-vertical", Fase 2) — mismo
+// patrón que Inmobiliaria: modelo propio y paralelo, sin reutilizar
+// Producto (las specs de un vehículo no son "atributos de variante para
+// SKU", son campos de negocio propios).
+enum TipoVehiculo {
+  AUTOMOVIL
+  SUV
+  PICKUP
+  VAN
+  MOTOCICLETA
+  CAMION
+  BUS
+}
+
+enum CondicionVehiculo {
+  NUEVO
+  USADO
+}
+
+enum TransmisionVehiculo {
+  MANUAL
+  AUTOMATICA
+}
+
+enum CombustibleVehiculo {
+  GASOLINA
+  DIESEL
+  HIBRIDO
+  ELECTRICO
+  GAS
+}
+
+enum EstadoVehiculo {
+  ACTIVO
+  PAUSADO
+  RESERVADO
+  VENDIDO
+}
+
+model Vehiculo {
+  id              String              @id @default(uuid())
+  tenantId        String
+  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  codigo          String
+  // Ej. "Toyota Corolla 2022 XLE" — título libre para el portal, separado
+  // de marca/modelo/año (que sí se usan para filtrar), mismo criterio que
+  // Propiedad.titulo vs. Propiedad.tipo/operacion.
+  titulo          String
+  marca           String
+  modelo          String
+  anio            Int
+  tipo            TipoVehiculo
+  condicion       CondicionVehiculo
+  transmision     TransmisionVehiculo
+  combustible     CombustibleVehiculo
+  // Null si es NUEVO — un vehículo nuevo no tiene kilometraje real todavía.
+  kilometraje     Int?
+  color           String?
+  // Opcionales — dato legal (matrícula/VIN), sin validar formato a
+  // propósito (varía por tipo de vehículo y no es el foco de esta fase).
+  placa           String?
+  chasis          String?
+  estado          EstadoVehiculo      @default(ACTIVO)
+  precio          Decimal             @db.Decimal(14, 2)
+  moneda          String              @default("USD")
+  ubicacion       String
+  descripcion     String?             @db.Text
+  // Lista libre (ej. "Aire acondicionado", "Cámara de reversa") — mismo
+  // criterio que Propiedad.amenidades, sin catálogo aparte en esta fase.
+  caracteristicas String[]
+  // Empleado (agente) responsable — SetNull: borrar el empleado no debe
+  // borrar el listado, solo desasignarlo (mismo criterio que Propiedad).
+  agenteId        String?
+  agente          Empleado?           @relation(fields: [agenteId], references: [id], onDelete: SetNull)
+  // Opt-in manual — sección "Destacados" del portal público, igual
+  // criterio que Producto.destacado.
+  destacado       Boolean             @default(false)
+  // Opt-out — igual criterio que Producto.visibleEnTienda: visible por
+  // defecto, se apaga puntualmente sin tocar `estado`.
+  visibleEnPortal Boolean             @default(true)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  imagenes ImagenVehiculo[]
+
+  @@unique([tenantId, codigo])
+  @@map("vehiculos")
+}
+
+/// Galería de fotos de un Vehículo — mismo patrón que ImagenPropiedad:
+/// hija sin tenantId propio, su aislamiento depende de llegar siempre vía
+/// un Vehiculo ya resuelto contra el tenant.
+model ImagenVehiculo {
+  id         String   @id @default(uuid())
+  vehiculoId String
+  vehiculo   Vehiculo @relation(fields: [vehiculoId], references: [id], onDelete: Cascade)
+  imagen     String   @db.Text
+  orden      Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@map("imagenes_vehiculo")
+}
+
 enum EstadoContratoPropiedad {
   ACTIVO
   ANULADO
@@ -5955,6 +6061,11 @@ enum EstadoReporteTenant {
   RESUELTO
 }
 
+enum AutorMensajeReporte {
+  TENANT
+  SOPORTE
+}
+
 /// Canal para que un usuario del tenant le reporte un problema o duda a
 /// la plataforma (super admin) — v1 deliberadamente liviano, sin
 /// notificación por email ni SLA: el super admin ve los pendientes por
@@ -5963,6 +6074,11 @@ enum EstadoReporteTenant {
 /// autenticado del tenant puede crear uno, sin permiso nuevo — mismo
 /// criterio que GRUPO_MI_ESPACIO en el frontend (utilidad personal, no
 /// un módulo de negocio).
+///
+/// Rediseño (v2): el ticket es ahora un "shell" — asunto/categoría/estado
+/// más el hilo completo en `ReporteTenantMensaje` (el `descripcion`
+/// original pasó a ser el mensaje #1). `ultimoMensajeEn` ordena la
+/// bandeja estilo inbox (ver Mensajes.tsx de WhatsApp, mismo patrón).
 model ReporteTenant {
   id              String                 @id @default(uuid())
   tenantId        String
@@ -5970,19 +6086,42 @@ model ReporteTenant {
   usuarioId       String
   usuario         User                   @relation(fields: [usuarioId], references: [id])
   asunto          String
-  descripcion     String                 @db.Text
   categoria       CategoriaReporteTenant
   estado          EstadoReporteTenant    @default(NUEVO)
-  respuesta       String?                @db.Text
-  respondidoPorId String?
-  // SetNull: borrar el admin de plataforma que respondió no debe hacer
-  // desaparecer la respuesta ya dada — mismo criterio que
-  // PlatformAuditLog.adminId.
-  respondidoPor   PlatformAdmin?         @relation(fields: [respondidoPorId], references: [id], onDelete: SetNull)
-  respondidoEn    DateTime?
+  ultimoMensajeEn DateTime               @default(now())
   createdAt       DateTime               @default(now())
+  mensajes        ReporteTenantMensaje[]
 
+  @@index([tenantId, estado])
   @@map("reportes_tenant")
+}
+
+/// Hija sin tenantId propio (mismo patrón que LineaFactura/Stock) — su
+/// aislamiento depende de llegar siempre vía un ReporteTenant ya resuelto
+/// contra el tenant (ver ReportesTenantService/PlatformReportesTenantService).
+/// `cuerpo` es un documento de Tiptap (JSON), validado server-side contra
+/// una lista blanca de tipos de nodo/marca antes de guardar — nunca HTML
+/// crudo. `adjuntoBase64` sigue el mismo criterio que `ImagenProducto.imagen`
+/// (sin storage externo), con límite de tamaño en el DTO.
+model ReporteTenantMensaje {
+  id             String              @id @default(uuid())
+  reporteId      String
+  reporte        ReporteTenant       @relation(fields: [reporteId], references: [id], onDelete: Cascade)
+  autorTipo      AutorMensajeReporte
+  autorUsuarioId String?
+  autorUsuario   User?               @relation(fields: [autorUsuarioId], references: [id], onDelete: SetNull)
+  autorAdminId   String?
+  // SetNull: borrar el admin de plataforma que respondió no debe hacer
+  // desaparecer el mensaje ya enviado — mismo criterio que
+  // PlatformAuditLog.adminId.
+  autorAdmin     PlatformAdmin?      @relation(fields: [autorAdminId], references: [id], onDelete: SetNull)
+  cuerpo         Json
+  adjuntoBase64  String?             @db.Text
+  adjuntoNombre  String?
+  createdAt      DateTime            @default(now())
+
+  @@index([reporteId, createdAt])
+  @@map("reportes_tenant_mensajes")
 }
 
 /// Catálogo de aplicaciones propias del dueño de la plataforma (este SaaS

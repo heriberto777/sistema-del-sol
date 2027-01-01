@@ -234,7 +234,59 @@ en el mismo archivo) — sin esto, el ítem se vería aunque el backend
 rechace la petición con 403. **Esto es 100% UX, no reemplaza**
 `@RequiereModulo` del backend.
 
-### 8. Documentar el plugin
+### 8. Si el plugin tiene un portal público con plantillas seleccionables (opcional)
+
+Esta sección aplica solo a plugins con un **storefront público** (sin
+auth, bajo subdominio: `ecommerce`, `inmobiliaria`, `vehiculos`) donde el
+tenant puede elegir, entre varias plantillas visuales, cuál mostrar.
+**No** aplica a un plugin sin cara pública (`crm`, `proyectos`, etc.).
+
+No dupliques la lógica de tema/plantilla de cero — ya existe un motor
+compartido, extraído en la Fase 0 de "Tienda Online multi-vertical"
+(rama `feature/portal-publico-motor-plantillas`) a partir de lo que ya
+tenía `ecommerce`, para que `inmobiliaria`/`vehiculos`/un plugin nuevo lo
+reusen sin reinventarlo:
+
+- **Backend** — `backend/src/common/portal-publico/resolver-config-portal-publico.ts`:
+  `crearClavesPortalPublico('MI_PLUGIN')` genera las claves de
+  `Configuracion` por prefijo (`MI_PLUGIN_PLANTILLA`, `MI_PLUGIN_TEMA`,
+  `MI_PLUGIN_BANNER_*`, etc. — sin modelo Prisma nuevo, todo vive en la
+  tabla genérica `Configuracion`), `resolverConfigPortalPublicoBase(...)`
+  resuelve tema/plantilla/banner ya tipados. Tu
+  `resolver-config-<plugin>.ts` envuelve esto (ver
+  `backend/src/inmobiliaria/resolver-config-inmobiliaria.ts` como
+  ejemplo mínimo, o `backend/src/ecommerce/resolver-config-tienda.ts` si
+  necesitás además algo propio del plugin — ahí `menu` no es genérico,
+  es específico de ecommerce y se resuelve aparte).
+- **Frontend** — `frontend/src/portal-publico/{tema.ts,
+  TemaPortalPublicoContext.tsx, ToggleTemaPortal.tsx}`:
+  `TemaPortalPublicoProvider({claveStorage, children})` +
+  `useTemaPortalPublico()` dan claro/oscuro persistente con una clave de
+  `localStorage` propia por plugin — no reuses la de otro.
+- **Contrato de plantilla**: cada plantilla exporta un objeto con
+  componentes fijos — `{ Home, Producto, Carrito }` para catálogos tipo
+  marketplace, `{ Listado, Detalle }` para fichas tipo propiedad/vehículo
+  (ver `frontend/src/pages/tienda/plantillas/tipos.ts` o
+  `frontend/src/pages/inmobiliaria/plantillas/tipos.ts`). **La
+  plantilla nunca resuelve datos por su cuenta** (nunca hace su propio
+  fetch) — el contenedor de datos (`PropiedadesPublico.tsx`,
+  `VehiculosPublico.tsx`, o el equivalente de tu plugin) hace TODO el
+  trabajo (fetch, filtros, favoritos, comparador) y le pasa props ya
+  resueltas a la plantilla elegida. Esto es lo que permite que una
+  plantilla nueva sea solo JSX/estilos, sin tocar lógica de negocio.
+- **Cuántas plantillas**: el criterio ya usado es 3 por vertical (estilos
+  bien distintos entre sí — ver `clasica/moderna/lujo` de inmobiliaria o
+  `clasico-lote/concesionario-premium/lote-rapido` de vehículos) más 1-2
+  genéricas reusables por cualquier plugin sin plantilla propia
+  (`FLEXIBLE`/`MENU` en `frontend/src/pages/tienda/plantillas/` — nacieron
+  para ecommerce pero su contrato es agnóstico, podrían adaptarse a otro
+  catálogo con el mismo shape de datos).
+- **Activación**: la plantilla elegida se resuelve en el `Configuracion`
+  del tenant (`MI_PLUGIN_PLANTILLA`), gateada ADEMÁS por el módulo del
+  plugin (`moduloEstaActivo`) — las dos condiciones son independientes,
+  ver `ARCHITECTURE.md` → "Planes y módulos activables por tenant".
+
+### 9. Documentar el plugin
 
 `plugins/<nombre>/plugin.json`:
 
@@ -254,7 +306,7 @@ una sección "Tests" con los archivos de spec/e2e. Usá
 completo y el que mejor sigue el criterio esperado (fases bien
 delimitadas, pendientes conocidos explícitos en vez de callados).
 
-### 9. Tests
+### 10. Tests
 
 - **Unitarios** (`*.service.spec.ts`, mockeando el repositorio): la
   lógica de negocio real del plugin — igual criterio que cualquier otro
@@ -271,7 +323,7 @@ delimitadas, pendientes conocidos explícitos en vez de callados).
   `pnpm --filter ./backend test:e2e` — no alcanza con los unitarios
   (`pnpm test`) para pescar un bug de aislamiento entre tenants.
 
-### 10. Checklist final antes de mergear
+### 11. Checklist final antes de mergear
 
 - [ ] Migración de Prisma generada y avisada explícitamente (si aplica).
 - [ ] Todos los controllers del plugin llevan `@RequiereModulo('clave')`
@@ -289,6 +341,11 @@ delimitadas, pendientes conocidos explícitos en vez de callados).
 - [ ] Comandos de backfill para producción (`planes:seed`,
       `permisos:backfill`) comunicados explícitamente — no corren solos
       en un deploy normal.
+- [ ] Si tiene portal público con plantillas: reusa el motor compartido
+      de `backend/src/common/portal-publico/` y
+      `frontend/src/portal-publico/` (no duplica tema/plantilla desde
+      cero), y cada plantilla nueva respeta el contrato (nunca resuelve
+      datos por su cuenta).
 
 ## Ejemplo real de referencia
 

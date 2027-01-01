@@ -124,6 +124,10 @@ export const PERMISOS_BASE = [
   // propiedad; ver/gestionar los hitos en sí queda del lado de Proyectos
   // (`proyectos.ver`/`.crear`/`.facturar`), sin permiso duplicado acá.
   'inmobiliaria.preventas.crear',
+  // Plugin Vehículos (Fase 2 de "Tienda Online multi-vertical") — mismo
+  // criterio opt-in que Inmobiliaria: ninguno empieza con 'admin.', hay
+  // que asignárselo a mano a roles que no sean Admin Total/Gerente.
+  'vehiculos.ver', 'vehiculos.crear', 'vehiculos.editar', 'vehiculos.eliminar',
   // Plugin Travel Management (Fase 0 — CRUD manual de reservas). `.facturar`
   // separado de `.editar`, mismo criterio que `proyectos.facturar`: generar
   // una Factura real es una acción más sensible que editar los datos de

@@ -127,6 +127,7 @@ import { MisTareas } from './pages/MisTareas';
 import { TareaPersonalVer } from './pages/TareaPersonalVer';
 import { CategoriasIncentivo } from './pages/CategoriasIncentivo';
 import { Soporte } from './pages/Soporte';
+import { SoporteNuevo } from './pages/SoporteNuevo';
 import { Auditoria } from './pages/Auditoria';
 import { CrmLeads } from './pages/CrmLeads';
 import { LeadNuevo } from './pages/crm/LeadNuevo';
@@ -152,6 +153,14 @@ import { InmobiliariaPublicaLayout } from './pages/inmobiliaria/InmobiliariaPubl
 import { PropiedadesPublico } from './pages/inmobiliaria/PropiedadesPublico';
 import { PropiedadPublicoDetalle } from './pages/inmobiliaria/PropiedadPublicoDetalle';
 import { PropiedadesFavoritas } from './pages/inmobiliaria/PropiedadesFavoritas';
+import { InmobiliariaConfiguracion } from './pages/inmobiliaria/InmobiliariaConfiguracion';
+import { Vehiculos } from './pages/Vehiculos';
+import { VehiculoVer } from './pages/vehiculos/VehiculoVer';
+import { VehiculosConfiguracion } from './pages/vehiculos/VehiculosConfiguracion';
+import { VehiculosPublicaLayout } from './pages/vehiculos/VehiculosPublicaLayout';
+import { VehiculosPublico } from './pages/vehiculos/VehiculosPublico';
+import { VehiculoPublicoDetalle } from './pages/vehiculos/VehiculoPublicoDetalle';
+import { VehiculosFavoritos } from './pages/vehiculos/VehiculosFavoritos';
 import { ProyectoDetalle } from './pages/ProyectoDetalle';
 import { ProyectoNuevo } from './pages/proyectos/ProyectoNuevo';
 import { ProyectoEditar } from './pages/proyectos/ProyectoEditar';
@@ -305,6 +314,17 @@ const RUTAS_ADMIN = [
       { path: ':propiedadId', element: <PropiedadPublicoDetalle /> },
     ],
   },
+  // Catálogo público del plugin Vehículos (Fase 2 de "Tienda Online
+  // multi-vertical") — sin AppLayout/auth, mismo criterio que /inmobiliaria/:subdominio arriba.
+  {
+    path: '/vehiculos/:subdominio',
+    element: <VehiculosPublicaLayout />,
+    children: [
+      { index: true, element: <VehiculosPublico /> },
+      { path: 'favoritos', element: <VehiculosFavoritos /> },
+      { path: ':vehiculoId', element: <VehiculoPublicoDetalle /> },
+    ],
+  },
   {
     element: <RutaProtegidaPlataforma />,
     children: [
@@ -424,6 +444,7 @@ const RUTAS_ADMIN = [
           { path: '/mis-tareas/categorias-incentivo', element: <CategoriasIncentivo /> },
           { path: '/mis-tareas/:id', element: <TareaPersonalVer /> },
           { path: '/soporte', element: <Soporte /> },
+          { path: '/soporte/nuevo', element: <SoporteNuevo /> },
           { path: '/travel/resumen', element: <TravelResumen /> },
           { path: '/travel/reservas', element: <TravelReservasLista /> },
           { path: '/travel/buscar-vuelo', element: <TravelBuscarVuelo /> },
@@ -462,9 +483,14 @@ const RUTAS_ADMIN = [
           { path: '/propiedades', element: <Propiedades /> },
           { path: '/propiedades/nuevo', element: <PropiedadVer /> },
           { path: '/propiedades/:id', element: <PropiedadVer /> },
+          { path: '/vehiculos-admin', element: <Vehiculos /> },
+          { path: '/vehiculos-admin/nuevo', element: <VehiculoVer /> },
+          { path: '/vehiculos-admin/configuracion', element: <VehiculosConfiguracion /> },
+          { path: '/vehiculos-admin/:id', element: <VehiculoVer /> },
           { path: '/contratos-propiedad', element: <Contratos /> },
           { path: '/contratos-propiedad/:id/administrar-alquiler', element: <ContratoAdministrarAlquiler /> },
           { path: '/alquileres', element: <CobrosAlquiler /> },
+          { path: '/inmobiliaria/configuracion', element: <InmobiliariaConfiguracion /> },
           { path: '/publicaciones-sociales', element: <PublicacionesSociales /> },
           { path: '/tienda-online/secciones', element: <TiendaOnlineSecciones /> },
           { path: '/tienda-online/secciones/nueva', element: <SeccionTiendaVer /> },
