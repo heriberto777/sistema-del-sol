@@ -414,4 +414,125 @@ describe('Plataforma — Registro de Aplicaciones (e2e)', () => {
       expect(conexion?.ultimaVerificacionEstado).toBe('OK');
     });
   });
+
+  /**
+   * Vínculo app-a-app (aplicaciones-vinculo-app-a-app). Bloque autocontenido
+   * con sus propias 3 aplicaciones — la cadena A->B->C prueba tanto el
+   * vínculo directo como el cálculo transitivo real contra Postgres (el
+   * algoritmo en sí ya tiene su propia suite unitaria sin BD en
+   * cascada-vinculos.util.spec.ts).
+   */
+  describe('vínculo app-a-app', () => {
+    let appA: string;
+    let appB: string;
+    let appC: string;
+
+    beforeAll(async () => {
+      async function crearApp(nombre: string) {
+        const respuesta = await request(app.getHttpServer())
+          .post('/api/platform/aplicaciones')
+          .set('Authorization', `Bearer ${tokenConPermisos}`)
+          .send({ nombre })
+          .expect(201);
+        return respuesta.body.id as string;
+      }
+      appA = await crearApp('E2E Vinculo A');
+      appB = await crearApp('E2E Vinculo B');
+      appC = await crearApp('E2E Vinculo C');
+    });
+
+    async function obtenerDetalle(aplicacionId: string) {
+      const respuesta = await request(app.getHttpServer())
+        .get(`/api/platform/aplicaciones/${aplicacionId}`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+      return respuesta.body;
+    }
+
+    it('AC1 — crear "A depende de B" aparece en ambos extremos', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${appA}/vinculos`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ destinoId: appB, nota: 'vía su API' })
+        .expect(201);
+
+      const detalleA = await obtenerDetalle(appA);
+      expect(detalleA.vinculosComoOrigen).toHaveLength(1);
+      expect(detalleA.vinculosComoOrigen[0]).toEqual(
+        expect.objectContaining({ destinoId: appB, nota: 'vía su API', destino: { id: appB, nombre: 'E2E Vinculo B' } }),
+      );
+
+      const detalleB = await obtenerDetalle(appB);
+      expect(detalleB.vinculosComoDestino).toHaveLength(1);
+      expect(detalleB.vinculosComoDestino[0]).toEqual(
+        expect.objectContaining({ origenId: appA, nota: 'vía su API', origen: { id: appA, nombre: 'E2E Vinculo A' } }),
+      );
+    });
+
+    it('AC2 — rechaza (400) que una aplicación dependa de sí misma', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${appA}/vinculos`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ destinoId: appA })
+        .expect(400);
+    });
+
+    it('AC3 — crear el mismo par de nuevo no duplica, actualiza la nota', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${appA}/vinculos`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ destinoId: appB, nota: 'nota actualizada' })
+        .expect(201);
+
+      const detalleA = await obtenerDetalle(appA);
+      expect(detalleA.vinculosComoOrigen).toHaveLength(1);
+      expect(detalleA.vinculosComoOrigen[0].nota).toBe('nota actualizada');
+    });
+
+    it('AC4 — la cascada es transitiva: B depende de C hace que C vea a A como dependiente indirecto', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${appB}/vinculos`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ destinoId: appC })
+        .expect(201);
+
+      const cascadaC = await request(app.getHttpServer())
+        .get(`/api/platform/aplicaciones/${appC}/cascada`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+
+      const idsDependientes = cascadaC.body.dependientes.map((n: { aplicacionId: string }) => n.aplicacionId);
+      expect(idsDependientes).toEqual([appB, appA]);
+
+      const cascadaA = await request(app.getHttpServer())
+        .get(`/api/platform/aplicaciones/${appA}/cascada`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+      const idsDependeDe = cascadaA.body.dependeDe.map((n: { aplicacionId: string }) => n.aplicacionId);
+      expect(idsDependeDe).toEqual([appB, appC]);
+    });
+
+    it('AC6 — borrar una aplicación borra también sus vínculos (como origen y como destino)', async () => {
+      await request(app.getHttpServer())
+        .delete(`/api/platform/aplicaciones/${appA}`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+
+      const detalleB = await obtenerDetalle(appB);
+      expect(detalleB.vinculosComoDestino).toHaveLength(0);
+    });
+
+    it('AC7 — sin platform.aplicaciones.gestionar, crear/editar/borrar un vínculo rechaza (403); la cascada sí se puede leer', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${appB}/vinculos`)
+        .set('Authorization', `Bearer ${tokenSoloVer}`)
+        .send({ destinoId: appC })
+        .expect(403);
+
+      await request(app.getHttpServer())
+        .get(`/api/platform/aplicaciones/${appB}/cascada`)
+        .set('Authorization', `Bearer ${tokenSoloVer}`)
+        .expect(200);
+    });
+  });
 });
