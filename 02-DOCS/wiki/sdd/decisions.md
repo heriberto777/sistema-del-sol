@@ -243,3 +243,31 @@ compartido anterior.
 **Por qué:** aísla el nuevo caso de cualquier acoplamiento de orden con el describe vecino
 y deja clara la intención (6 ACs de esta sola feature) sin forzar al lector a rastrear
 cuándo la conexión compartida ya fue borrada.
+
+## 2027-01-01 — aplicaciones-vinculo-app-a-app: cascada transitiva, no un solo salto
+
+**Contexto:** la spec inicial (un solo salto directo) no entregaba el objetivo real del
+usuario ("ver impacto en cascada") — A→B→C implica que tocar C debería advertir sobre A
+también, no solo sobre B.
+
+**Decisión:** `calcularCascada` (`cascada-vinculos.util.ts`) calcula la cadena completa vía
+BFS sobre todos los vínculos del catálogo, con un `visitados` global para seguridad ante
+ciclos (A↔B real, permitido) y saltos mínimos garantizados por el orden BFS.
+
+**Opciones consideradas:** (a) un solo salto directo, (b) cadena completa transitiva.
+
+**Por qué:** confirmado explícitamente por el usuario vía `AskUserQuestion` durante
+`specify` ("Cadena completa (recomendado)"), tras objetar que un solo salto no cumplía el
+objetivo declarado.
+
+## 2027-01-01 — aplicaciones-vinculo-app-a-app: destino siempre del catálogo, nunca texto libre
+
+**Contexto:** un vínculo podría apuntar a un sistema externo que nunca estará catalogado
+aquí (ej. "depende de Stripe").
+
+**Decisión:** `destinoId` es siempre una FK a `Aplicacion` ya existente en el catálogo; sin
+campo de texto libre para destinos externos.
+
+**Por qué:** confirmado explícitamente por el usuario vía `AskUserQuestion` durante
+`specify` ("Solo catálogo (recomendado)"); las dependencias a proveedores externos ya se
+documentan en `01-TOOLS/`, no hace falta duplicar ese dato aquí.

@@ -75,9 +75,10 @@ de hoy.
 | [Plan técnico: aplicaciones-healthcheck-conexiones](sdd/plans/aplicaciones-healthcheck-conexiones.md) | Arquitectura, contratos, tareas T001-T008 | 2027-01-01 | — |
 | [Analyze (gate pre-implement): aplicaciones-healthcheck-conexiones](sdd/analysis/aplicaciones-healthcheck-conexiones.md) | GATE: PASS, 0 hallazgos | 2027-01-01 | — |
 | [Progress: aplicaciones-healthcheck-conexiones](sdd/progress/aplicaciones-healthcheck-conexiones.md) | T001-T008 cerradas, verificado en vivo en navegador | 2027-01-01 | — |
-| [Spec: Vínculo app-a-app de Aplicacion](sdd/specs/aplicaciones-vinculo-app-a-app.md) | Approved — 2/4 del backlog de mejoras de Aplicaciones | 2027-01-01 | — |
+| [Spec: Vínculo app-a-app de Aplicacion](sdd/specs/aplicaciones-vinculo-app-a-app.md) | Approved — 2/4 del backlog de mejoras de Aplicaciones, implementado (T001-T008) | 2027-01-01 | — |
 | [Plan técnico: aplicaciones-vinculo-app-a-app](sdd/plans/aplicaciones-vinculo-app-a-app.md) | Arquitectura, contratos, tareas T001-T008 | 2027-01-01 | — |
 | [Analyze (gate pre-implement): aplicaciones-vinculo-app-a-app](sdd/analysis/aplicaciones-vinculo-app-a-app.md) | GATE: PASS, 0 hallazgos | 2027-01-01 | — |
+| [Progress: aplicaciones-vinculo-app-a-app](sdd/progress/aplicaciones-vinculo-app-a-app.md) | T001-T008 cerradas, verificado en vivo en navegador | 2027-01-01 | — |
 
 > **Score**: composite quality score (inbound links, source count, cited count,
 > freshness; minus conflicts and orphan penalty). Regenerated on every
