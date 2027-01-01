@@ -30,6 +30,10 @@ export class PlataformaAplicacionesService {
     return aplicacion;
   }
 
+  obtenerValoresStackTecnico() {
+    return this.repository.valoresStackTecnicoUnicos();
+  }
+
   private async validarNombreDisponible(nombre: string, idAExcluir?: string) {
     const existente = await this.repository.buscarAplicacionPorNombre(nombre);
     if (existente && existente.id !== idAExcluir) {

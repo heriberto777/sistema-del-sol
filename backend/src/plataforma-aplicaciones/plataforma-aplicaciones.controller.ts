@@ -36,6 +36,13 @@ export class PlataformaAplicacionesController {
     return this.service.crearAplicacion(dto);
   }
 
+  // Antes de ':id' a propósito — si no, Nest la matchea como un id literal.
+  @Get('valores-stack-tecnico')
+  @PlatformPermissions('platform.aplicaciones.ver')
+  obtenerValoresStackTecnico() {
+    return this.service.obtenerValoresStackTecnico();
+  }
+
   @Get(':id')
   @PlatformPermissions('platform.aplicaciones.ver')
   obtener(@Param('id') id: string) {

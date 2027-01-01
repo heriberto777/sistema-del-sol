@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { platformApiClient } from '../../lib/platform-api-client';
 import { mensajeErrorApi } from '../../lib/mensaje-error-api';
@@ -7,6 +7,7 @@ import { PaginaDocumento } from '../../components/molecules/PaginaDocumento/Pagi
 import { Card } from '../../components/atoms/Card/Card';
 import { Button } from '../../components/atoms/Button/Button';
 import { FormField } from '../../components/molecules/FormField/FormField';
+import { SelectorMultipleConCrear } from '../../components/molecules/SelectorMultipleConCrear/SelectorMultipleConCrear';
 import { useHayCambios } from '../../hooks/useHayCambios';
 
 export function AplicacionNueva() {
@@ -15,8 +16,13 @@ export function AplicacionNueva() {
   const [nombre, setNombre] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [repositorioUrl, setRepositorioUrl] = useState('');
-  const [stackTecnico, setStackTecnico] = useState('');
+  const [stackTecnico, setStackTecnico] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+
+  const { data: sugerenciasStack = [] } = useQuery({
+    queryKey: ['platform-aplicaciones-stack-tecnico'],
+    queryFn: async () => (await platformApiClient.get<string[]>('/platform/aplicaciones/valores-stack-tecnico')).data,
+  });
 
   const crear = useMutation({
     mutationFn: async () =>
@@ -25,7 +31,7 @@ export function AplicacionNueva() {
           nombre,
           descripcion: descripcion || undefined,
           repositorioUrl: repositorioUrl || undefined,
-          stackTecnico: stackTecnico || undefined,
+          stackTecnico: stackTecnico.length > 0 ? stackTecnico : undefined,
         })
       ).data,
     onSuccess: (data) => {
@@ -75,13 +81,18 @@ export function AplicacionNueva() {
         <Card titulo="Datos de la aplicación">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormField id="nombre" label="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} required />
-            <FormField
-              id="stackTecnico"
-              label="Stack técnico (opcional)"
-              value={stackTecnico}
-              onChange={(e) => setStackTecnico(e.target.value)}
-              placeholder="Ej. NestJS + Prisma + PostgreSQL"
-            />
+            <div className="flex flex-col gap-1">
+              <label htmlFor="stackTecnico" className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                Stack técnico (opcional)
+              </label>
+              <SelectorMultipleConCrear
+                id="stackTecnico"
+                valores={stackTecnico}
+                onCambiar={setStackTecnico}
+                sugerencias={sugerenciasStack}
+                placeholder="Ej. NestJS, Prisma, PostgreSQL…"
+              />
+            </div>
             <div className="sm:col-span-2">
               <FormField
                 id="repositorioUrl"

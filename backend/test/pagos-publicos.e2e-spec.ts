@@ -78,7 +78,7 @@ describe('Pagos públicos (e2e)', () => {
     await app.close();
     await prisma.tenant.deleteMany({ where: { id: tenantId } });
     await prisma.$disconnect();
-  });
+  }, 30_000); // mismo timeout que el beforeAll — app.close() es tan lento como app.init() bajo carga (flaky real: timeout de 5s default corriendo junto a las otras 8 suites e2e)
 
   describe('GET /pagos-publicos/facturas/:facturaId', () => {
     it('responde 404 para una factura que no existe', async () => {

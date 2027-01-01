@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsOptional, IsString } from 'class-validator';
+import { IsArray, IsOptional, IsString } from 'class-validator';
 
 export class CrearAplicacionDto {
   @ApiProperty()
@@ -16,8 +16,13 @@ export class CrearAplicacionDto {
   @IsString()
   repositorioUrl?: string;
 
-  @ApiProperty({ required: false, description: 'Texto libre — nunca una lista cerrada de stacks soportados' })
+  @ApiProperty({
+    required: false,
+    type: [String],
+    description: 'Lista de texto libre — nunca una lista cerrada de stacks soportados',
+  })
   @IsOptional()
-  @IsString()
-  stackTecnico?: string;
+  @IsArray()
+  @IsString({ each: true })
+  stackTecnico?: string[];
 }

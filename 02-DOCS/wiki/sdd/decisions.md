@@ -129,3 +129,90 @@ no decisiones nuevas:
 aplicar correctamente decisiones ya tomadas (disciplina de tests, paginar listados que
 crecen sin límite). Se re-corre `analyze` tras la corrección antes de pasar a
 `implement`.
+
+## 2027-01-01 — stackTecnico: de texto libre a lista buscable/creable (registro-aplicaciones)
+
+**Contexto:** con el módulo ya en producción, el usuario pidió poder cargar varios
+valores de "Stack técnico" a la vez, buscables escribiendo, con opción de crear uno
+nuevo en el mismo input (no solo texto libre suelto).
+
+**Opciones evaluadas:**
+1. Mantener `stackTecnico: String?` y usar el mismo patrón ya existente de
+   `AplicacionConexion.variablesEntorno` (texto separado por coma, sin componente
+   propio).
+2. `stackTecnico: String[]` + componente nuevo reusable (`SelectorMultipleConCrear`)
+   con búsqueda local sobre sugerencias + alta inline del valor tipeado.
+
+**Decisión:** opción 2. Rama nueva `feature/aplicaciones-stack-tecnico` (cortada desde
+`feature/registro-aplicaciones`, que ya está en producción — confirmado con el usuario,
+nunca decidido solo). Nuevo endpoint `GET /platform/aplicaciones/valores-stack-tecnico`
+(valores únicos ya usados en el catálogo, para alimentar las sugerencias) registrado
+antes de `:id` en el controller para que Nest no lo confunda con un id.
+
+**Por qué:** el patrón de coma-separada ya existente alcanza para "variables de
+entorno" (un campo secundario dentro de un modal), pero el usuario pidió
+explícitamente una lista buscable con creación inline — suficientemente distinto como
+para justificar un componente propio en vez de forzar el patrón viejo.
+
+**Migración de datos:** confirmado con el usuario que ningún registro en producción
+tenía `stackTecnico` cargado todavía — la migración (`ALTER COLUMN ... TYPE TEXT[]
+USING (...)`) de todas formas preserva cualquier valor existente como único elemento
+de la lista nueva (y NULL como lista vacía), por si hubiera datos de prueba locales,
+en vez de asumir un delimitador (coma) que nadie confirmó.
+
+## 2027-01-01 — fix: timeout flaky en pagos-publicos.e2e-spec.ts (ajeno a esta feature)
+
+**Contexto:** corriendo el e2e completo tras el cambio de stack técnico, apareció
+`pagos-publicos.e2e-spec.ts` fallando con "Exceeded timeout of 5000ms for a hook" en
+su `afterAll`. Aislado, el mismo archivo pasaba limpio en ~10s — confirmado que es un
+timing flaky bajo carga (9 suites e2e corriendo en paralelo), no un bug real de este
+cambio (nunca se tocó pagos-publicos/Stripe/facturación-plataforma).
+
+**Causa real:** ese mismo archivo ya le da a su `beforeAll` un timeout explícito de
+30s (línea 75, `}, 30_000)`) — precisamente porque bootstrapear el `AppModule`
+completo es lento bajo carga — pero su `afterAll` (que hace el cierre simétrico:
+`app.close()` + limpieza + `$disconnect()`) se quedó con el default de Jest (5000ms),
+siendo un trabajo igual de costoso.
+
+**Decisión:** agregar el mismo timeout de 30s al `afterAll` de ese archivo. Autorizado
+explícitamente por el usuario para arreglarlo en esta misma rama (no es scope creep no
+autorizado).
+
+**Por qué:** mínimo y simétrico al patrón ya existente en el propio archivo — no se
+tocó ningún otro `afterAll` del repo (ninguno mostró el mismo síntoma) para no arreglar
+algo que no está roto.
+
+**Verificado:** e2e completo, 9/9 suites, 292/292 tests, 52s (antes fallaba
+intermitentemente en esa misma corrida).
+
+**Evidencia adicional (hallazgo de `review` — tests-as-evidence):** el diagnóstico original
+("es timing, no un bug de lógica") no estaba instrumentado. Se corrió
+`jest --config ./test/jest-e2e.json pagos-publicos --detectOpenHandles` en aislado: el único
+handle abierto reportado es `CustomGC` de `@napi-rs/canvas` (binding nativo cargado
+transitivamente por `publicaciones-sociales` al importar `AppModule` completo) — no hay
+conexión de Prisma ni cron sin cerrar. Confirma que el costo es el de bootstrapear/cerrar el
+`AppModule` completo bajo carga, no una fuga de recursos de este módulo; el mismo handle
+aparecería en cualquier otro e2e-spec que importe `AppModule`.
+
+## 2027-01-01 — fix: test de stackTecnico frágil contra la tabla global compartida (ronda 2 de review)
+
+**Contexto:** la ronda 2 del panel (tests-as-evidence) reprodujo en vivo un defecto real en el
+test fortalecido de `valores-stack-tecnico` (commit anterior, respuesta a la ronda 1): la
+aserción `toEqual(['NestJS', 'Prisma'])` asume que la tabla `Aplicacion` solo tiene las filas
+que el propio test insertó. Pero `valoresStackTecnicoUnicos()` lee TODA la tabla sin scoping
+(catálogo global de plataforma, sin `tenantId`), y e2e corre contra la misma base de
+desarrollo que usa la verificación manual que el propio spec documenta para AC1/AC2 — el
+reviewer insertó una fila real (`{ nombre: 'QA manual (no E2E)', stackTecnico: ['Angular'] }`)
+y el test falló determinísticamente, reproduciendo exactamente el flujo de uso real que el
+spec pide probar a mano.
+
+**Decisión:** valores de stack técnico distintivos (`E2E-Alfa-Prisma`, `E2E-Zulu-NestJS`) en
+vez de nombres de tecnología reales, y la aserción del endpoint de sugerencias ya no compara
+el array completo — verifica que nuestros propios valores aparezcan en orden alfabético
+relativo correcto y sin duplicados, dentro de lo que sea que el endpoint devuelva (que puede
+incluir filas de otras aplicaciones, reales o de otro test).
+
+**Por qué:** el endpoint en sí es correcto (devuelve TODO el catálogo a propósito, es su
+contrato) — el test original asumía incorrectamente un entorno aislado que no existe en este
+proyecto (no hay DB de test separada). Verificado reinsertando la misma fila ajena del
+reviewer tras el fix: los 15 tests siguen en verde.

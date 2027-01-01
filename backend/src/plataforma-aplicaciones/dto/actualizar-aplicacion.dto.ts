@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsBoolean, IsOptional, IsString } from 'class-validator';
 
 export class ActualizarAplicacionDto {
   @ApiProperty({ required: false })
@@ -17,10 +17,11 @@ export class ActualizarAplicacionDto {
   @IsString()
   repositorioUrl?: string;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ required: false, type: [String] })
   @IsOptional()
-  @IsString()
-  stackTecnico?: string;
+  @IsArray()
+  @IsString({ each: true })
+  stackTecnico?: string[];
 
   @ApiProperty({ required: false, description: 'Marcar inactiva no borra el catálogo ni el historial — solo cambia su visibilidad en el listado' })
   @IsOptional()
