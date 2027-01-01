@@ -81,6 +81,18 @@ export class PlataformaAplicacionesController {
     return this.service.eliminarConexion(id, conexionId);
   }
 
+  @Post(':id/conexiones/:conexionId/verificar')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  verificarConexion(@Param('id') id: string, @Param('conexionId') conexionId: string) {
+    return this.service.verificarConexion(id, conexionId);
+  }
+
+  @Post(':id/conexiones/:conexionId/verificar-manual')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  marcarConexionVerificadaManual(@Param('id') id: string, @Param('conexionId') conexionId: string) {
+    return this.service.marcarConexionVerificadaManual(id, conexionId);
+  }
+
   // ---------- Objetos de BD ----------
 
   @Post(':id/objetos-bd')
