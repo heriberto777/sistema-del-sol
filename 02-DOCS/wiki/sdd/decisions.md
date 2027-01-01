@@ -216,3 +216,30 @@ incluir filas de otras aplicaciones, reales o de otro test).
 contrato) — el test original asumía incorrectamente un entorno aislado que no existe en este
 proyecto (no hay DB de test separada). Verificado reinsertando la misma fila ajena del
 reviewer tras el fix: los 15 tests siguen en verde.
+
+## 2027-01-01 — aplicaciones-healthcheck-conexiones: código HTTP de las rutas de verificación
+
+**Contexto:** el plan documentó 200 para `POST .../verificar` y `.../verificar-manual`, pero
+Nest responde 201 por defecto en cualquier `@Post()` sin decorador explícito.
+
+**Decisión:** `@HttpCode(200)` explícito en ambas rutas.
+
+**Por qué:** son acciones sobre un recurso existente (re-evaluar o marcar un estado), no la
+creación de uno nuevo — 200 es semánticamente correcto y coincide con lo ya documentado en
+el plan (§3 Interfaces & contracts) antes de escribir el controller.
+
+## 2027-01-01 — aplicaciones-healthcheck-conexiones: bloque e2e autocontenido
+
+**Contexto:** el `describe` compartido existente en `plataforma-aplicaciones.e2e-spec.ts`
+("camino completo...") borra su propia conexión y aplicación a mitad de su propio flujo
+(para probar que el historial conserva el nombre pese al borrado) — reutilizar esos IDs
+en los tests nuevos los habría dejado corriendo contra datos ya eliminados según el orden
+de ejecución.
+
+**Decisión:** bloque `describe('health check de conexiones', ...)` separado, con su propia
+aplicación y su propio servidor HTTP local efímero (`127.0.0.1:0`), sin tocar el flujo
+compartido anterior.
+
+**Por qué:** aísla el nuevo caso de cualquier acoplamiento de orden con el describe vecino
+y deja clara la intención (6 ACs de esta sola feature) sin forzar al lector a rastrear
+cuándo la conexión compartida ya fue borrada.
