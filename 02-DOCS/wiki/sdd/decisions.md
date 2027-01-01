@@ -159,3 +159,28 @@ tenía `stackTecnico` cargado todavía — la migración (`ALTER COLUMN ... TYPE
 USING (...)`) de todas formas preserva cualquier valor existente como único elemento
 de la lista nueva (y NULL como lista vacía), por si hubiera datos de prueba locales,
 en vez de asumir un delimitador (coma) que nadie confirmó.
+
+## 2027-01-01 — fix: timeout flaky en pagos-publicos.e2e-spec.ts (ajeno a esta feature)
+
+**Contexto:** corriendo el e2e completo tras el cambio de stack técnico, apareció
+`pagos-publicos.e2e-spec.ts` fallando con "Exceeded timeout of 5000ms for a hook" en
+su `afterAll`. Aislado, el mismo archivo pasaba limpio en ~10s — confirmado que es un
+timing flaky bajo carga (9 suites e2e corriendo en paralelo), no un bug real de este
+cambio (nunca se tocó pagos-publicos/Stripe/facturación-plataforma).
+
+**Causa real:** ese mismo archivo ya le da a su `beforeAll` un timeout explícito de
+30s (línea 75, `}, 30_000)`) — precisamente porque bootstrapear el `AppModule`
+completo es lento bajo carga — pero su `afterAll` (que hace el cierre simétrico:
+`app.close()` + limpieza + `$disconnect()`) se quedó con el default de Jest (5000ms),
+siendo un trabajo igual de costoso.
+
+**Decisión:** agregar el mismo timeout de 30s al `afterAll` de ese archivo. Autorizado
+explícitamente por el usuario para arreglarlo en esta misma rama (no es scope creep no
+autorizado).
+
+**Por qué:** mínimo y simétrico al patrón ya existente en el propio archivo — no se
+tocó ningún otro `afterAll` del repo (ninguno mostró el mismo síntoma) para no arreglar
+algo que no está roto.
+
+**Verificado:** e2e completo, 9/9 suites, 292/292 tests, 52s (antes fallaba
+intermitentemente en esa misma corrida).
