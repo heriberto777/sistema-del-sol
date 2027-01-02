@@ -67,6 +67,7 @@ interface Documento {
   tipo: string;
   url: string;
   notas: string | null;
+  posiblementeDesactualizado: boolean;
 }
 
 interface VinculoSaliente {
@@ -696,7 +697,12 @@ export function AplicacionVer() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {aplicacion.documentos.map((documento) => (
                   <tr key={documento.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                    <td className="px-5 py-3">{documento.titulo}</td>
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-2">
+                        {documento.titulo}
+                        {documento.posiblementeDesactualizado && <Badge tono="advertencia">Posiblemente desactualizado</Badge>}
+                      </div>
+                    </td>
                     <td className="px-5 py-3">{documento.tipo}</td>
                     <td className="px-5 py-3">
                       <a href={documento.url} target="_blank" rel="noreferrer" className="text-sol-600 hover:underline dark:text-sol-400">
