@@ -63,6 +63,64 @@ describe('PlataformaAplicacionesService', () => {
     });
   });
 
+  describe('obtenerAplicacion', () => {
+    it('rechaza (404) si la aplicación no existe', async () => {
+      repository.buscarAplicacionPorId.mockResolvedValue(null);
+
+      await expect(service.obtenerAplicacion('a1')).rejects.toThrow(NotFoundException);
+    });
+
+    it('marca posiblementeDesactualizado en un documento con 6+ meses sin tocarse y 3+ cambios posteriores', async () => {
+      const ahora = new Date();
+      const hace7Meses = new Date(ahora);
+      hace7Meses.setUTCMonth(hace7Meses.getUTCMonth() - 7);
+      const hace5Meses = new Date(ahora);
+      hace5Meses.setUTCMonth(hace5Meses.getUTCMonth() - 5);
+
+      repository.buscarAplicacionPorId.mockResolvedValue({
+        id: 'a1',
+        documentos: [{ id: 'd1', titulo: 'Manual', updatedAt: hace7Meses }],
+        cambios: [{ createdAt: hace5Meses }, { createdAt: hace5Meses }, { createdAt: hace5Meses }],
+      } as never);
+
+      const resultado = await service.obtenerAplicacion('a1');
+
+      expect(resultado.documentos).toEqual([
+        expect.objectContaining({ id: 'd1', posiblementeDesactualizado: true }),
+      ]);
+    });
+
+    it('no marca un documento reciente aunque la app tenga actividad', async () => {
+      const ahora = new Date();
+      const haceUnMes = new Date(ahora);
+      haceUnMes.setUTCMonth(haceUnMes.getUTCMonth() - 1);
+
+      repository.buscarAplicacionPorId.mockResolvedValue({
+        id: 'a1',
+        documentos: [{ id: 'd1', titulo: 'Manual', updatedAt: haceUnMes }],
+        cambios: [{ createdAt: haceUnMes }, { createdAt: haceUnMes }, { createdAt: haceUnMes }],
+      } as never);
+
+      const resultado = await service.obtenerAplicacion('a1');
+
+      expect(resultado.documentos).toEqual([
+        expect.objectContaining({ id: 'd1', posiblementeDesactualizado: false }),
+      ]);
+    });
+
+    it('nunca expone el array crudo de cambios en la respuesta', async () => {
+      repository.buscarAplicacionPorId.mockResolvedValue({
+        id: 'a1',
+        documentos: [],
+        cambios: [{ createdAt: new Date() }],
+      } as never);
+
+      const resultado = await service.obtenerAplicacion('a1');
+
+      expect(resultado).not.toHaveProperty('cambios');
+    });
+  });
+
   describe('actualizarAplicacion', () => {
     it('rechaza (404) si la aplicación no existe', async () => {
       repository.buscarAplicacionPorId.mockResolvedValue(null);
@@ -71,7 +129,12 @@ describe('PlataformaAplicacionesService', () => {
     });
 
     it('permite renombrar a su propio nombre actual (no se cuenta como duplicado)', async () => {
-      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'a1', nombre: 'Sistema del Sol' } as never);
+      repository.buscarAplicacionPorId.mockResolvedValue({
+        id: 'a1',
+        nombre: 'Sistema del Sol',
+        documentos: [],
+        cambios: [],
+      } as never);
       repository.buscarAplicacionPorNombre.mockResolvedValue({ id: 'a1', nombre: 'Sistema del Sol' } as never);
       repository.actualizarAplicacion.mockResolvedValue({ id: 'a1' } as never);
 
@@ -81,14 +144,14 @@ describe('PlataformaAplicacionesService', () => {
     });
 
     it('rechaza (400) si el nuevo nombre ya lo usa otra aplicación', async () => {
-      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'a1', nombre: 'Viejo' } as never);
+      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'a1', nombre: 'Viejo', documentos: [], cambios: [] } as never);
       repository.buscarAplicacionPorNombre.mockResolvedValue({ id: 'a-otra', nombre: 'Nuevo' } as never);
 
       await expect(service.actualizarAplicacion('a1', { nombre: 'Nuevo' })).rejects.toThrow(BadRequestException);
     });
 
     it('permite marcar una aplicación como inactiva sin tocar el nombre', async () => {
-      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'a1', nombre: 'X' } as never);
+      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'a1', nombre: 'X', documentos: [], cambios: [] } as never);
       repository.actualizarAplicacion.mockResolvedValue({ id: 'a1', activo: false } as never);
 
       await service.actualizarAplicacion('a1', { activo: false });
@@ -166,7 +229,7 @@ describe('PlataformaAplicacionesService', () => {
 
   describe('registrarCambio', () => {
     it('resuelve el snapshot del nombre de cada objeto/conexión tocado antes de crear el cambio', async () => {
-      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'a1' } as never);
+      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'a1', documentos: [], cambios: [] } as never);
       repository.buscarObjetoBdPorId.mockResolvedValue({ id: 'o1', aplicacionId: 'a1', nombre: 'tabla_clientes' } as never);
       repository.buscarConexionPorId.mockResolvedValue({ id: 'c1', aplicacionId: 'a1', nombre: 'BD Producción' } as never);
       repository.registrarCambio.mockResolvedValue({ id: 'cambio1' } as never);
@@ -187,7 +250,7 @@ describe('PlataformaAplicacionesService', () => {
     });
 
     it('acepta arreglos vacíos de objetos/conexiones tocados', async () => {
-      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'a1' } as never);
+      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'a1', documentos: [], cambios: [] } as never);
       repository.registrarCambio.mockResolvedValue({ id: 'cambio1' } as never);
 
       await service.registrarCambio('a1', { tipo: 'fix', resumen: 'Corrige bug menor' });
@@ -201,7 +264,7 @@ describe('PlataformaAplicacionesService', () => {
     });
 
     it('rechaza (404) si un objeto de BD referenciado no pertenece a la aplicación', async () => {
-      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'a1' } as never);
+      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'a1', documentos: [], cambios: [] } as never);
       repository.buscarObjetoBdPorId.mockResolvedValue({ id: 'o1', aplicacionId: 'a-otra', nombre: 'x' } as never);
 
       await expect(service.registrarCambio('a1', { tipo: 'feature', resumen: 'x', objetosBdIds: ['o1'] })).rejects.toThrow(
@@ -219,7 +282,7 @@ describe('PlataformaAplicacionesService', () => {
     });
 
     it('pagina el historial de cambios', async () => {
-      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'a1' } as never);
+      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'a1', documentos: [], cambios: [] } as never);
       repository.listarHistorial.mockResolvedValue([[{ id: 'cambio1' }], 1] as never);
 
       const resultado = await service.listarHistorial('a1', { pagina: 2, tamanoPagina: 10 });
@@ -237,14 +300,14 @@ describe('PlataformaAplicacionesService', () => {
     });
 
     it('rechaza (404) si la aplicación destino no existe', async () => {
-      repository.buscarAplicacionPorId.mockResolvedValueOnce({ id: 'a1' } as never).mockResolvedValueOnce(null);
+      repository.buscarAplicacionPorId.mockResolvedValueOnce({ id: 'a1', documentos: [], cambios: [] } as never).mockResolvedValueOnce(null);
 
       await expect(service.crearVinculo('a1', { destinoId: 'a2' })).rejects.toThrow(NotFoundException);
       expect(repository.crearOActualizarVinculo).not.toHaveBeenCalled();
     });
 
     it('crea (o actualiza) el vínculo con la nota dada', async () => {
-      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'x' } as never);
+      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'x', documentos: [], cambios: [] } as never);
       repository.crearOActualizarVinculo.mockResolvedValue({ id: 'v1' } as never);
 
       const resultado = await service.crearVinculo('a1', { destinoId: 'a2', nota: 'vía su API' });
@@ -283,7 +346,7 @@ describe('PlataformaAplicacionesService', () => {
     });
 
     it('calcula dependeDe y dependientes a partir de TODOS los vínculos del catálogo', async () => {
-      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'a1' } as never);
+      repository.buscarAplicacionPorId.mockResolvedValue({ id: 'a1', documentos: [], cambios: [] } as never);
       repository.listarTodosLosVinculos.mockResolvedValue([
         { origenId: 'a1', destinoId: 'a2', origenNombre: 'A1', destinoNombre: 'A2', nota: null },
         { origenId: 'a3', destinoId: 'a1', origenNombre: 'A3', destinoNombre: 'A1', nota: null },

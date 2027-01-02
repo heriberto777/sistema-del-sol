@@ -15,6 +15,7 @@ import { ActualizarVinculoDto } from './dto/actualizar-vinculo.dto';
 import { ListadoQueryDto } from '../common/dto/listado-query.dto';
 import { paginar } from '../common/types/pagina-resultado';
 import { calcularCascada } from './cascada-vinculos.util';
+import { esDocumentoPosiblementeDesactualizado } from './documento-desactualizado.util';
 
 @Injectable()
 export class PlataformaAplicacionesService {
@@ -31,7 +32,14 @@ export class PlataformaAplicacionesService {
   async obtenerAplicacion(id: string) {
     const aplicacion = await this.repository.buscarAplicacionPorId(id);
     if (!aplicacion) throw new NotFoundException('Aplicación no encontrada');
-    return aplicacion;
+
+    const fechasCambios = aplicacion.cambios.map((cambio) => cambio.createdAt);
+    const documentos = aplicacion.documentos.map((documento) => ({
+      ...documento,
+      posiblementeDesactualizado: esDocumentoPosiblementeDesactualizado(documento.updatedAt, fechasCambios),
+    }));
+    const { cambios, ...resto } = aplicacion;
+    return { ...resto, documentos };
   }
 
   obtenerValoresStackTecnico() {
