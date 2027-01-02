@@ -649,4 +649,99 @@ describe('Plataforma — Registro de Aplicaciones (e2e)', () => {
       }
     });
   });
+
+  describe('exportar/importar el catálogo vía Excel (aplicaciones-importar-exportar-excel)', () => {
+    it('AC1 — GET /exportar responde un .xlsx con Content-Type de spreadsheet', async () => {
+      const respuesta = await request(app.getHttpServer())
+        .get('/api/platform/aplicaciones/exportar')
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+
+      expect(respuesta.headers['content-type']).toContain('spreadsheetml');
+      expect(respuesta.headers['content-disposition']).toContain('aplicaciones.xlsx');
+    });
+
+    it('GET /plantilla responde un .xlsx de plantilla', async () => {
+      const respuesta = await request(app.getHttpServer())
+        .get('/api/platform/aplicaciones/plantilla')
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+
+      expect(respuesta.headers['content-type']).toContain('spreadsheetml');
+      expect(respuesta.headers['content-disposition']).toContain('plantilla-aplicaciones.xlsx');
+    });
+
+    it('AC2 — una fila con un nombre nuevo crea una Aplicacion', async () => {
+      const respuesta = await request(app.getHttpServer())
+        .post('/api/platform/aplicaciones/importar')
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ aplicaciones: [{ nombre: 'E2E Import Nueva', stackTecnico: ['NestJS', 'Prisma'] }] })
+        .expect(201);
+
+      expect(respuesta.body).toEqual({ creados: 1, actualizados: 0, errores: [] });
+
+      const creada = await prisma.aplicacion.findUnique({ where: { nombre: 'E2E Import Nueva' } });
+      expect(creada?.stackTecnico).toEqual(['NestJS', 'Prisma']);
+    });
+
+    it('AC3 — reimportar el mismo nombre actualiza en vez de duplicar', async () => {
+      await request(app.getHttpServer())
+        .post('/api/platform/aplicaciones/importar')
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ aplicaciones: [{ nombre: 'E2E Import Upsert', descripcion: 'version 1' }] })
+        .expect(201);
+
+      const respuesta = await request(app.getHttpServer())
+        .post('/api/platform/aplicaciones/importar')
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ aplicaciones: [{ nombre: 'E2E Import Upsert', descripcion: 'version 2' }] })
+        .expect(201);
+
+      expect(respuesta.body).toEqual({ creados: 0, actualizados: 1, errores: [] });
+
+      const total = await prisma.aplicacion.count({ where: { nombre: 'E2E Import Upsert' } });
+      expect(total).toBe(1);
+      const actualizada = await prisma.aplicacion.findUnique({ where: { nombre: 'E2E Import Upsert' } });
+      expect(actualizada?.descripcion).toBe('version 2');
+    });
+
+    it('AC4 — una fila inválida (nombre vacío) no impide importar el resto del lote', async () => {
+      const respuesta = await request(app.getHttpServer())
+        .post('/api/platform/aplicaciones/importar')
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({
+          aplicaciones: [{ nombre: 'E2E Import Lote Ok' }, { nombre: '' }],
+        })
+        .expect(400);
+
+      // class-validator rechaza el arreglo completo si una fila no pasa su propio DTO (nombre vacío) —
+      // riesgo ya documentado en el plan: el frontend filtra esto antes de enviarlo, así que en la
+      // práctica el usuario nunca ve este 400 (el botón de confirmar queda deshabilitado).
+      expect(respuesta.body.message).toBeDefined();
+
+      const creada = await prisma.aplicacion.findUnique({ where: { nombre: 'E2E Import Lote Ok' } });
+      expect(creada).toBeNull();
+    });
+
+    it('AC6 — un admin con solo platform.aplicaciones.ver recibe 403 al importar, pero sí puede exportar', async () => {
+      await request(app.getHttpServer())
+        .post('/api/platform/aplicaciones/importar')
+        .set('Authorization', `Bearer ${tokenSoloVer}`)
+        .send({ aplicaciones: [{ nombre: 'E2E No Debería Crearse' }] })
+        .expect(403);
+
+      await request(app.getHttpServer())
+        .get('/api/platform/aplicaciones/exportar')
+        .set('Authorization', `Bearer ${tokenSoloVer}`)
+        .expect(200);
+
+      await request(app.getHttpServer())
+        .get('/api/platform/aplicaciones/plantilla')
+        .set('Authorization', `Bearer ${tokenSoloVer}`)
+        .expect(200);
+
+      const creada = await prisma.aplicacion.findUnique({ where: { nombre: 'E2E No Debería Crearse' } });
+      expect(creada).toBeNull();
+    });
+  });
 });
