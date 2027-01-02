@@ -288,3 +288,23 @@ calcular el límite de 6 meses, nunca los equivalentes en hora local.
 que no es UTC) — la aritmética de fechas sobre un instante debe ser determinista sin
 importar dónde corra el proceso. Bug real, encontrado por el propio test antes de
 comitear, no una corrección cosmética.
+
+## 2027-01-02 — aplicaciones-importar-exportar-excel: diferir invalidateQueries tras importar
+
+**Contexto:** verificación manual en navegador (T009) reprodujo un crash real
+("Failed to execute 'removeChild' on 'Node'") al confirmar una importación — el
+backend respondía 201 correctamente (confirmado vía el catálogo creado pese al
+crash), pero `ImportarAplicacionesModal.onSuccess` invalidaba `['platform-aplicaciones']`
+en el mismo tick que `setResumen(data)`, que swapea el subárbol del modal (tabla de
+preview → badges de resumen) justo cuando la tabla del listado, fuera del modal, pasa
+de vacía a poblada por la misma invalidación — doble swap de subárbol en el mismo tick.
+
+**Decisión:** diferir `onImportado()` en un `setTimeout(..., 0)` separado, después de
+`setResumen(data)`.
+
+**Por qué:** mismo patrón ya documentado en `docs/ARCHITECTURE.md` → "Auditoría UX:
+modal → página" (bug recurrente de este proyecto: invalidar una query en el mismo
+tick que un cambio de subárbol rompe el commit de React). `ImportarClientesModal`/
+`ImportarProductosModal`/`ImportarGastosMenoresModal` (precedentes ya en producción)
+tienen el mismo `onSuccess` sin diferir — mismo riesgo latente, fuera de alcance de
+este ítem arreglarlos, pero vale la pena una auditoría propia si vuelve a aparecer.
