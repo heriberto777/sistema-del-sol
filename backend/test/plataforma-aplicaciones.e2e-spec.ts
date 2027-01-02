@@ -535,4 +535,118 @@ describe('Plataforma — Registro de Aplicaciones (e2e)', () => {
         .expect(200);
     });
   });
+
+  /**
+   * Alertas de documentación vencida (aplicaciones-documentacion-vencida).
+   * No hay API para "retroceder" fechas — se fuerzan updatedAt/createdAt
+   * directo vía Prisma tras crear cada fila por la API normal (confirmado
+   * antes de escribir este bloque: Prisma respeta un valor explícito para
+   * un campo @updatedAt/@default(now()), no hace falta SQL crudo). Una
+   * aplicación propia por escenario para que el conteo de AplicacionCambio
+   * de cada una no se mezcle entre casos.
+   */
+  describe('documentación posiblemente desactualizada', () => {
+    async function crearAppConDocumento(nombre: string) {
+      const app_ = await request(app.getHttpServer())
+        .post('/api/platform/aplicaciones')
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ nombre })
+        .expect(201);
+      const doc = await request(app.getHttpServer())
+        .post(`/api/platform/aplicaciones/${app_.body.id}/documentos`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ titulo: 'Manual', tipo: 'manual', url: 'http://x' })
+        .expect(201);
+      return { aplicacionId: app_.body.id as string, documentoId: doc.body.id as string };
+    }
+
+    async function registrarNCambios(aplicacionId: string, n: number) {
+      for (let i = 0; i < n; i++) {
+        await request(app.getHttpServer())
+          .post(`/api/platform/aplicaciones/${aplicacionId}/cambios`)
+          .set('Authorization', `Bearer ${tokenConPermisos}`)
+          .send({ tipo: 'fix', resumen: `cambio ${i}` })
+          .expect(201);
+      }
+    }
+
+    function hace(meses: number) {
+      const fecha = new Date();
+      fecha.setUTCMonth(fecha.getUTCMonth() - meses);
+      return fecha;
+    }
+
+    async function obtenerDetalle(aplicacionId: string) {
+      const respuesta = await request(app.getHttpServer())
+        .get(`/api/platform/aplicaciones/${aplicacionId}`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .expect(200);
+      return respuesta.body;
+    }
+
+    it('AC1 — marca el documento: 6+ meses sin tocarse y 3+ cambios registrados después', async () => {
+      const { aplicacionId, documentoId } = await crearAppConDocumento('E2E Doc Viejo Activo');
+      await registrarNCambios(aplicacionId, 3);
+      await prisma.aplicacionDocumento.update({ where: { id: documentoId }, data: { updatedAt: hace(7) } });
+      await prisma.aplicacionCambio.updateMany({ where: { aplicacionId }, data: { createdAt: hace(5) } });
+
+      const detalle = await obtenerDetalle(aplicacionId);
+      const doc = detalle.documentos.find((d: { id: string }) => d.id === documentoId);
+      expect(doc.posiblementeDesactualizado).toBe(true);
+    });
+
+    it('AC2 — no marca: pasaron 6+ meses pero hay menos de 3 cambios después', async () => {
+      const { aplicacionId, documentoId } = await crearAppConDocumento('E2E Doc Viejo Poca Actividad');
+      await registrarNCambios(aplicacionId, 2);
+      await prisma.aplicacionDocumento.update({ where: { id: documentoId }, data: { updatedAt: hace(7) } });
+      await prisma.aplicacionCambio.updateMany({ where: { aplicacionId }, data: { createdAt: hace(5) } });
+
+      const detalle = await obtenerDetalle(aplicacionId);
+      const doc = detalle.documentos.find((d: { id: string }) => d.id === documentoId);
+      expect(doc.posiblementeDesactualizado).toBe(false);
+    });
+
+    it('AC3 — no marca: hay 3+ cambios después pero no pasaron 6 meses', async () => {
+      const { aplicacionId, documentoId } = await crearAppConDocumento('E2E Doc Reciente Activo');
+      await registrarNCambios(aplicacionId, 3);
+      await prisma.aplicacionDocumento.update({ where: { id: documentoId }, data: { updatedAt: hace(1) } });
+      // los cambios ya nacen "ahora" (posteriores al updatedAt forzado a hace 1 mes) — no hace falta forzarlos también
+
+      const detalle = await obtenerDetalle(aplicacionId);
+      const doc = detalle.documentos.find((d: { id: string }) => d.id === documentoId);
+      expect(doc.posiblementeDesactualizado).toBe(false);
+    });
+
+    it('AC4 — editar el documento lo desmarca de inmediato (recalcula, no persiste)', async () => {
+      const { aplicacionId, documentoId } = await crearAppConDocumento('E2E Doc Editado');
+      await registrarNCambios(aplicacionId, 3);
+      await prisma.aplicacionDocumento.update({ where: { id: documentoId }, data: { updatedAt: hace(7) } });
+      await prisma.aplicacionCambio.updateMany({ where: { aplicacionId }, data: { createdAt: hace(5) } });
+
+      const antes = await obtenerDetalle(aplicacionId);
+      expect(antes.documentos.find((d: { id: string }) => d.id === documentoId).posiblementeDesactualizado).toBe(true);
+
+      await request(app.getHttpServer())
+        .patch(`/api/platform/aplicaciones/${aplicacionId}/documentos/${documentoId}`)
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .send({ notas: 'revisado y actualizado' })
+        .expect(200);
+
+      const despues = await obtenerDetalle(aplicacionId);
+      expect(despues.documentos.find((d: { id: string }) => d.id === documentoId).posiblementeDesactualizado).toBe(false);
+    });
+
+    it('AC6 — el listado paginado no incluye documentos ni el cálculo de desactualización', async () => {
+      const respuesta = await request(app.getHttpServer())
+        .get('/api/platform/aplicaciones')
+        .set('Authorization', `Bearer ${tokenConPermisos}`)
+        .query({ busqueda: 'E2E Doc' })
+        .expect(200);
+
+      expect(respuesta.body.datos.length).toBeGreaterThan(0);
+      for (const item of respuesta.body.datos) {
+        expect(item).not.toHaveProperty('documentos');
+      }
+    });
+  });
 });
