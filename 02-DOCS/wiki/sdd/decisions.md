@@ -308,3 +308,26 @@ tick que un cambio de subárbol rompe el commit de React). `ImportarClientesModa
 `ImportarProductosModal`/`ImportarGastosMenoresModal` (precedentes ya en producción)
 tienen el mismo `onSuccess` sin diferir — mismo riesgo latente, fuera de alcance de
 este ítem arreglarlos, pero vale la pena una auditoría propia si vuelve a aparecer.
+
+## 2027-01-02 — proyectos-plataforma: catálogo de resumen, sin hitos/tareas en v1
+
+**Contexto:** el plugin Proyectos de tenant (`backend/src/proyectos/`) tiene
+`Proyecto -> HitoProyecto -> TareaProyecto -> RegistroHoraProyecto`, todo atado a
+`Cliente`/`Empleado` del tenant. El usuario pidió un equivalente a nivel de
+Plataforma (sin `tenantId`) con una función para copiar puntualmente un proyecto
+ya existente de un tenant.
+
+**Decisión:** v1 del catálogo de Plataforma es una sola tabla `Proyecto` de
+resumen (nombre, descripción, cliente como texto libre, responsable como texto
+libre, presupuesto, estado, fechas, horas/costo acumulados como números
+congelados) — sin replicar Hitos/Tareas/Registro de horas propios de Plataforma.
+"Cliente" y "responsable" son texto libre, no FK a `Tenant`/`PlatformAdmin`, para
+cubrir también proyectos de consultoría externa que no son ni un tenant del SaaS
+ni un miembro del equipo de Plataforma.
+
+**Por qué:** replicar el árbol completo Hitos->Tareas->Horas a nivel de
+Plataforma duplicaría casi un módulo entero para un caso de uso que el usuario
+describió como "llevar mis propios proyectos" — ni siquiera el lado tenant tiene
+sus fases futuras completas todavía. Registrado como *suposición tomada* en el
+spec, con una Fase 2 explícitamente diferida si hace falta gestión día a día
+desde Plataforma más adelante.

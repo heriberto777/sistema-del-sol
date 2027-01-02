@@ -4997,6 +4997,20 @@ igual, preventivamente, por ser el mismo patrón ya probado en
 cualquier invalidación o cambio de estado que pueda disparar un swap de
 subárbol. Ver `docs/PLAN.md` para el detalle de verificación.
 
+**Caso más, encontrado 2027-01-02** (`ProyectoPlataformaNuevo.tsx`, al
+verificar en navegador el módulo nuevo de Proyectos de Plataforma) —
+reproducido de forma consistente (no intermitente esta vez): el
+`onSuccess` del "Crear" invalidaba `['platform-proyectos']` (la query que
+observa el listado) de forma síncrona, y recién después difería el
+`navigate()` hacia el detalle en un `setTimeout(…, 0)` separado. La
+invalidación disparaba un refetch/re-render del listado en el mismo tick
+en que React Router estaba por desmontarlo para montar la página de
+detalle — el swap de ruta completo, no solo un subárbol interno. Fix:
+meter la invalidación DENTRO del mismo `setTimeout` que ya envolvía el
+`navigate`, ambas después de los `setState` locales. Confirmado con 3
+ciclos seguidos de Editar→Guardar sin error tras el fix, además del alta
+inicial.
+
 ### Otro bug real encontrado en el camino — `editando` pegado tras crear
 
 `PropiedadVer.tsx` atiende tanto `/propiedades/nuevo` (crear) como

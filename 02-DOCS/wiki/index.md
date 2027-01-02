@@ -87,6 +87,10 @@ de hoy.
 | [Plan técnico: aplicaciones-importar-exportar-excel](sdd/plans/aplicaciones-importar-exportar-excel.md) | Arquitectura, contratos, tareas T001-T010, sin migración Prisma | 2027-01-02 | — |
 | [Analyze (gate pre-implement): aplicaciones-importar-exportar-excel](sdd/analysis/aplicaciones-importar-exportar-excel.md) | GATE: PASS, 0 hallazgos | 2027-01-02 | — |
 | [Progress: aplicaciones-importar-exportar-excel](sdd/progress/aplicaciones-importar-exportar-excel.md) | T001-T010 completos — backlog de Aplicaciones 4/4 terminado; bug real de React corregido | 2027-01-02 | — |
+| [Spec: Proyectos propios de Plataforma](sdd/specs/proyectos-plataforma.md) | Approved en autopilot — catálogo de resumen, copia puntual (snapshot) desde un Proyecto de tenant | 2027-01-02 | — |
+| [Plan técnico: proyectos-plataforma](sdd/plans/proyectos-plataforma.md) | Arquitectura, contratos, tareas T001-T013, 1 migración Prisma nueva | 2027-01-02 | — |
+| [Analyze (gate pre-implement): proyectos-plataforma](sdd/analysis/proyectos-plataforma.md) | GATE: PASS, 0 hallazgos | 2027-01-02 | — |
+| [Progress: proyectos-plataforma](sdd/progress/proyectos-plataforma.md) | T001-T013 completos, bug real de removeChild encontrado y corregido | 2027-01-02 | — |
 
 > **Score**: composite quality score (inbound links, source count, cited count,
 > freshness; minus conflicts and orphan penalty). Regenerated on every

@@ -6,6 +6,7 @@ import {
   Boxes,
   Building2,
   CreditCard,
+  FolderKanban,
   LayoutDashboard,
   LifeBuoy,
   Receipt,
@@ -39,6 +40,7 @@ const ENLACES: Enlace[] = [
   { ruta: '/plataforma/actividad', etiqueta: 'Actividad', icono: Activity, permiso: 'platform.auditoria.ver' },
   { ruta: '/plataforma/soporte', etiqueta: 'Soporte', icono: LifeBuoy, permiso: 'platform.soporte.gestionar' },
   { ruta: '/plataforma/aplicaciones', etiqueta: 'Aplicaciones', icono: Boxes, permiso: 'platform.aplicaciones.ver' },
+  { ruta: '/plataforma/proyectos', etiqueta: 'Proyectos', icono: FolderKanban, permiso: 'platform.proyectos.ver' },
   {
     ruta: '/plataforma/configuracion/general',
     etiqueta: 'Configuración',

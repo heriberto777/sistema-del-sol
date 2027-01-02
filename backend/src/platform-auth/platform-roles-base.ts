@@ -23,6 +23,8 @@ export const PERMISOS_PLATAFORMA_BASE = [
   'platform.soporte.gestionar',
   'platform.aplicaciones.ver',
   'platform.aplicaciones.gestionar',
+  'platform.proyectos.ver',
+  'platform.proyectos.gestionar',
 ];
 
 export const ROLES_PLATAFORMA_BASE: Record<string, string[]> = {

@@ -208,6 +208,9 @@ import { TenantVer } from './pages/plataforma/TenantVer';
 import { PlataformaAplicaciones } from './pages/PlataformaAplicaciones';
 import { AplicacionNueva } from './pages/plataforma/AplicacionNueva';
 import { AplicacionVer } from './pages/plataforma/AplicacionVer';
+import { PlataformaProyectos } from './pages/PlataformaProyectos';
+import { ProyectoPlataformaNuevo } from './pages/plataforma/ProyectoPlataformaNuevo';
+import { ProyectoPlataformaVer } from './pages/plataforma/ProyectoPlataformaVer';
 import { PlatformPlanes } from './pages/PlatformPlanes';
 import { PlatformPlanVer } from './pages/PlatformPlanVer';
 import { PlatformPlanModulos } from './pages/PlatformPlanModulos';
@@ -354,6 +357,9 @@ const RUTAS_ADMIN = [
           { path: '/plataforma/aplicaciones', element: <PlataformaAplicaciones /> },
           { path: '/plataforma/aplicaciones/nuevo', element: <AplicacionNueva /> },
           { path: '/plataforma/aplicaciones/:id', element: <AplicacionVer /> },
+          { path: '/plataforma/proyectos', element: <PlataformaProyectos /> },
+          { path: '/plataforma/proyectos/nuevo', element: <ProyectoPlataformaNuevo /> },
+          { path: '/plataforma/proyectos/:id', element: <ProyectoPlataformaVer /> },
         ],
       },
     ],
