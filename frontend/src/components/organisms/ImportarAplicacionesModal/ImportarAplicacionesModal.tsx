@@ -66,7 +66,13 @@ export function ImportarAplicacionesModal({ onImportado }: { onImportado: () => 
     },
     onSuccess: (data) => {
       setResumen(data);
-      onImportado();
+      // Diferido a un macrotask separado — invalidar en el mismo tick que
+      // setResumen swapea el subárbol del modal (tabla de preview → badges
+      // de resumen) Y el de la tabla del listado (vacío → poblado) a la
+      // vez, y React puede fallar el commit con "Failed to execute
+      // 'removeChild' on 'Node'" (bug real, reproducido en vivo — mismo
+      // patrón que ARCHITECTURE.md → "Auditoría UX: modal → página").
+      setTimeout(() => onImportado(), 0);
     },
     onError: (err: unknown) => setErrorArchivo(mensajeErrorApi(err, 'No se pudo importar el archivo.')),
   });
