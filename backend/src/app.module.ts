@@ -32,6 +32,7 @@ import { UsuariosModule } from './usuarios/usuarios.module';
 import { PlanesModule } from './planes/planes.module';
 import { PlatformAdminsModule } from './platform-admins/platform-admins.module';
 import { PlataformaAplicacionesModule } from './plataforma-aplicaciones/plataforma-aplicaciones.module';
+import { PlataformaProyectosModule } from './plataforma-proyectos/plataforma-proyectos.module';
 import { FacturacionPlataformaModule } from './facturacion-plataforma/facturacion-plataforma.module';
 import { PlatformDashboardModule } from './platform-dashboard/platform-dashboard.module';
 import { PlataformaConfigModule } from './plataforma-config/plataforma-config.module';
@@ -212,6 +213,7 @@ import { TenantMiddleware } from './common/middleware/tenant.middleware';
     AuditoriaModule,
     CrmModule,
     PlataformaAplicacionesModule,
+    PlataformaProyectosModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

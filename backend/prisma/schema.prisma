@@ -5073,6 +5073,42 @@ model RegistroHoraProyecto {
   @@map("registros_hora_proyecto")
 }
 
+// PROYECTOS DE PLATAFORMA — catálogo de resumen de la empresa dueña de la
+// plataforma (sin tenantId), separado del plugin Proyectos de tenant de
+// arriba. Los campos origen* son texto/fecha plano, nunca una FK hacia
+// Tenant/Proyecto: una copia es una foto puntual, no un espejo vivo — borrar
+// el tenant o el proyecto de origen nunca debe afectar esta tabla.
+enum EstadoProyectoPlataforma {
+  PLANIFICADO
+  EN_CURSO
+  PAUSADO
+  TERMINADO
+  CANCELADO
+}
+
+model ProyectoPlataforma {
+  id                   String                   @id @default(uuid())
+  nombre               String
+  descripcion          String?
+  cliente              String?
+  responsable          String?
+  presupuesto          Decimal?                 @db.Decimal(14, 2)
+  estado               EstadoProyectoPlataforma @default(PLANIFICADO)
+  fechaInicio          DateTime?
+  fechaFinEstimada     DateTime?
+  horasAcumuladas      Decimal?                 @db.Decimal(10, 2)
+  costoAcumulado       Decimal?                 @db.Decimal(14, 2)
+  origenTenantId       String?
+  origenTenantNombre   String?
+  origenProyectoId     String?
+  origenProyectoNombre String?
+  fechaCopia           DateTime?
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+
+  @@map("proyectos_plataforma")
+}
+
 // PUBLICACIONES SOCIALES (plugin) — Fase 1: solo imagen. Genera un banner
 // de producto (foto + nombre + precio + logo del tenant) a partir de una
 // plantilla predefinida; un responsable lo aprueba o rechaza; una vez
