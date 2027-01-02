@@ -38,6 +38,7 @@ export class PlataformaAplicacionesService {
       ...documento,
       posiblementeDesactualizado: esDocumentoPosiblementeDesactualizado(documento.updatedAt, fechasCambios),
     }));
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- descartado a propósito: nunca exponer los cambios crudos en la respuesta
     const { cambios, ...resto } = aplicacion;
     return { ...resto, documentos };
   }
