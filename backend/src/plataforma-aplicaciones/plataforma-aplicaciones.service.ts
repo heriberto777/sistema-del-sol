@@ -16,6 +16,23 @@ import { ListadoQueryDto } from '../common/dto/listado-query.dto';
 import { paginar } from '../common/types/pagina-resultado';
 import { calcularCascada } from './cascada-vinculos.util';
 import { esDocumentoPosiblementeDesactualizado } from './documento-desactualizado.util';
+import { ImportarAplicacionesDto } from './dto/importar-aplicaciones.dto';
+import { generarExcel, ColumnaReporte } from '../reportes/exportadores/excel-exportador';
+import type { ArchivoGenerado } from '../reportes/reportes.service';
+
+export interface ResumenImportacionAplicaciones {
+  creados: number;
+  actualizados: number;
+  errores: { fila: number; nombre: string; mensaje: string }[];
+}
+
+const COLUMNAS_APLICACION: ColumnaReporte[] = [
+  { header: 'Nombre', key: 'nombre', width: 28 },
+  { header: 'Descripción', key: 'descripcion', width: 40 },
+  { header: 'Repositorio', key: 'repositorioUrl', width: 35 },
+  { header: 'Stack técnico', key: 'stackTecnico', width: 35 },
+  { header: 'Activo', key: 'activo', width: 10 },
+];
 
 @Injectable()
 export class PlataformaAplicacionesService {
@@ -45,6 +62,89 @@ export class PlataformaAplicacionesService {
 
   obtenerValoresStackTecnico() {
     return this.repository.valoresStackTecnicoUnicos();
+  }
+
+  /** Cargador de Aplicaciones desde Excel — exporta el catálogo real y sirve también de plantilla (mismo criterio que ClientesService.exportar). */
+  async exportarAplicaciones(): Promise<ArchivoGenerado> {
+    const aplicaciones = await this.repository.exportarDatos();
+    const filas = aplicaciones.map((a) => ({
+      nombre: a.nombre,
+      descripcion: a.descripcion ?? '',
+      repositorioUrl: a.repositorioUrl ?? '',
+      stackTecnico: a.stackTecnico.join(', '),
+      activo: a.activo ? 'SI' : 'NO',
+    }));
+    const buffer = await generarExcel('Aplicaciones', COLUMNAS_APLICACION, filas);
+    return {
+      buffer,
+      nombreArchivo: 'aplicaciones.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    };
+  }
+
+  /** Plantilla de importación — mismas columnas que `exportarAplicaciones`, con filas de ejemplo fijas (no datos reales del catálogo). */
+  async plantillaAplicaciones(): Promise<ArchivoGenerado> {
+    const filas = [
+      {
+        nombre: 'Sistema del Sol',
+        descripcion: 'ERP de facturación, inventario y contabilidad',
+        repositorioUrl: 'https://github.com/org/sistema-del-sol',
+        stackTecnico: 'NestJS, Prisma, PostgreSQL, React',
+        activo: 'SI',
+      },
+      {
+        nombre: 'Tienda Online',
+        descripcion: 'Plugin e-commerce activable por tenant',
+        repositorioUrl: '',
+        stackTecnico: 'React, Vite',
+        activo: 'SI',
+      },
+    ];
+    const buffer = await generarExcel('Plantilla Aplicaciones', COLUMNAS_APLICACION, filas);
+    return {
+      buffer,
+      nombreArchivo: 'plantilla-aplicaciones.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    };
+  }
+
+  /**
+   * Cargador de Aplicaciones desde Excel — cada fila se procesa de forma
+   * independiente (un error en una no aborta las demás). A diferencia de
+   * `crearAplicacion`/`actualizarAplicacion` (que rechazan un nombre
+   * duplicado con 400, porque ahí el usuario está dando de alta UNA
+   * aplicación a mano y un duplicado es un error de tipeo), acá un nombre
+   * que ya existe es el camino feliz esperado: actualiza en vez de
+   * rechazar. Por eso esta importación resuelve el upsert directo contra
+   * el repositorio, sin pasar por `validarNombreDisponible`.
+   */
+  async importarAplicaciones(dto: ImportarAplicacionesDto): Promise<ResumenImportacionAplicaciones> {
+    const resumen: ResumenImportacionAplicaciones = { creados: 0, actualizados: 0, errores: [] };
+
+    for (let i = 0; i < dto.aplicaciones.length; i++) {
+      const fila = dto.aplicaciones[i];
+      try {
+        const existente = await this.repository.buscarAplicacionPorNombre(fila.nombre);
+        const datos = {
+          nombre: fila.nombre,
+          ...(fila.descripcion !== undefined ? { descripcion: fila.descripcion } : {}),
+          ...(fila.repositorioUrl !== undefined ? { repositorioUrl: fila.repositorioUrl } : {}),
+          ...(fila.stackTecnico !== undefined ? { stackTecnico: fila.stackTecnico } : {}),
+          ...(fila.activo !== undefined ? { activo: fila.activo } : {}),
+        };
+        if (existente) {
+          await this.repository.actualizarAplicacion(existente.id, datos);
+          resumen.actualizados++;
+        } else {
+          await this.repository.crearAplicacion(datos);
+          resumen.creados++;
+        }
+      } catch (err) {
+        resumen.errores.push({ fila: i + 2, nombre: fila.nombre, mensaje: err instanceof Error ? err.message : 'Error desconocido' });
+      }
+    }
+
+    return resumen;
   }
 
   private async validarNombreDisponible(nombre: string, idAExcluir?: string) {

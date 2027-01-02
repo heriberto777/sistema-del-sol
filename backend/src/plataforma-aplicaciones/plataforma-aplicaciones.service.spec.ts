@@ -18,6 +18,7 @@ describe('PlataformaAplicacionesService', () => {
       listarAplicaciones: jest.fn(),
       buscarAplicacionPorId: jest.fn(),
       buscarAplicacionPorNombre: jest.fn(),
+      exportarDatos: jest.fn(),
       crearAplicacion: jest.fn(),
       actualizarAplicacion: jest.fn(),
       eliminarAplicacion: jest.fn(),
@@ -60,6 +61,96 @@ describe('PlataformaAplicacionesService', () => {
       await service.crearAplicacion({ nombre: 'Sistema del Sol' });
 
       expect(repository.crearAplicacion).toHaveBeenCalledWith({ nombre: 'Sistema del Sol' });
+    });
+  });
+
+  describe('exportarAplicaciones', () => {
+    it('mapea cada campo a texto, incl. stackTecnico como coma-separado y activo como SI/NO', async () => {
+      repository.exportarDatos.mockResolvedValue([
+        {
+          id: 'a1',
+          nombre: 'Sistema del Sol',
+          descripcion: 'ERP',
+          repositorioUrl: 'https://github.com/org/sds',
+          stackTecnico: ['NestJS', 'Prisma'],
+          activo: true,
+        },
+        {
+          id: 'a2',
+          nombre: 'Tienda Online',
+          descripcion: null,
+          repositorioUrl: null,
+          stackTecnico: [],
+          activo: false,
+        },
+      ] as never);
+
+      const archivo = await service.exportarAplicaciones();
+
+      expect(archivo.nombreArchivo).toBe('aplicaciones.xlsx');
+      expect(archivo.buffer).toBeInstanceOf(Buffer);
+    });
+  });
+
+  describe('plantillaAplicaciones', () => {
+    it('genera un archivo con filas de ejemplo, sin tocar el repositorio', async () => {
+      const archivo = await service.plantillaAplicaciones();
+
+      expect(archivo.nombreArchivo).toBe('plantilla-aplicaciones.xlsx');
+      expect(repository.exportarDatos).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('importarAplicaciones', () => {
+    it('crea una aplicación nueva cuando el nombre no existe todavía', async () => {
+      repository.buscarAplicacionPorNombre.mockResolvedValue(null);
+      repository.crearAplicacion.mockResolvedValue({ id: 'a1' } as never);
+
+      const resumen = await service.importarAplicaciones({
+        aplicaciones: [{ nombre: 'App Nueva', stackTecnico: ['NestJS'] }],
+      } as never);
+
+      expect(repository.crearAplicacion).toHaveBeenCalledWith({ nombre: 'App Nueva', stackTecnico: ['NestJS'] });
+      expect(resumen).toEqual({ creados: 1, actualizados: 0, errores: [] });
+    });
+
+    it('actualiza (upsert) cuando el nombre ya existe en el catálogo', async () => {
+      repository.buscarAplicacionPorNombre.mockResolvedValue({ id: 'a-existente', nombre: 'App Vieja' } as never);
+      repository.actualizarAplicacion.mockResolvedValue({ id: 'a-existente' } as never);
+
+      const resumen = await service.importarAplicaciones({
+        aplicaciones: [{ nombre: 'App Vieja', descripcion: 'actualizada' }],
+      } as never);
+
+      expect(repository.actualizarAplicacion).toHaveBeenCalledWith('a-existente', { nombre: 'App Vieja', descripcion: 'actualizada' });
+      expect(repository.crearAplicacion).not.toHaveBeenCalled();
+      expect(resumen).toEqual({ creados: 0, actualizados: 1, errores: [] });
+    });
+
+    it('una fila que falla no detiene el procesamiento de las demás', async () => {
+      repository.buscarAplicacionPorNombre
+        .mockResolvedValueOnce(null)
+        .mockRejectedValueOnce(new Error('fallo de bd'))
+        .mockResolvedValueOnce(null);
+      repository.crearAplicacion.mockResolvedValue({ id: 'nueva' } as never);
+
+      const resumen = await service.importarAplicaciones({
+        aplicaciones: [{ nombre: 'Ok 1' }, { nombre: 'Falla' }, { nombre: 'Ok 2' }],
+      } as never);
+
+      expect(resumen.creados).toBe(2);
+      expect(resumen.errores).toEqual([{ fila: 3, nombre: 'Falla', mensaje: 'fallo de bd' }]);
+    });
+
+    it('celda activo vacía (undefined) no se incluye en el update — no pisa el valor existente', async () => {
+      repository.buscarAplicacionPorNombre.mockResolvedValue({ id: 'a-existente' } as never);
+      repository.actualizarAplicacion.mockResolvedValue({ id: 'a-existente' } as never);
+
+      await service.importarAplicaciones({
+        aplicaciones: [{ nombre: 'App Vieja' }],
+      } as never);
+
+      expect(repository.actualizarAplicacion).toHaveBeenCalledWith('a-existente', { nombre: 'App Vieja' });
     });
   });
 

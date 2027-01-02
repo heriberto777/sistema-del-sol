@@ -1,8 +1,10 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Response } from 'express';
 import { PlataformaAplicacionesService } from './plataforma-aplicaciones.service';
 import { CrearAplicacionDto } from './dto/crear-aplicacion.dto';
 import { ActualizarAplicacionDto } from './dto/actualizar-aplicacion.dto';
+import { ImportarAplicacionesDto } from './dto/importar-aplicaciones.dto';
 import { CrearConexionDto } from './dto/crear-conexion.dto';
 import { ActualizarConexionDto } from './dto/actualizar-conexion.dto';
 import { CrearObjetoBdDto } from './dto/crear-objeto-bd.dto';
@@ -43,6 +45,38 @@ export class PlataformaAplicacionesController {
   @PlatformPermissions('platform.aplicaciones.ver')
   obtenerValoresStackTecnico() {
     return this.service.obtenerValoresStackTecnico();
+  }
+
+  // Antes de ':id' por el mismo motivo que 'valores-stack-tecnico' arriba.
+  @Get('exportar')
+  @PlatformPermissions('platform.aplicaciones.ver')
+  async exportar(@Res() res: Response) {
+    const archivo = await this.service.exportarAplicaciones();
+    res.set({
+      'Content-Type': archivo.mimeType,
+      'Content-Disposition': `attachment; filename="${archivo.nombreArchivo}"`,
+      'Content-Length': archivo.buffer.length,
+    });
+    res.send(archivo.buffer);
+  }
+
+  // Antes de ':id' por el mismo motivo que 'valores-stack-tecnico' arriba.
+  @Get('plantilla')
+  @PlatformPermissions('platform.aplicaciones.ver')
+  async plantilla(@Res() res: Response) {
+    const archivo = await this.service.plantillaAplicaciones();
+    res.set({
+      'Content-Type': archivo.mimeType,
+      'Content-Disposition': `attachment; filename="${archivo.nombreArchivo}"`,
+      'Content-Length': archivo.buffer.length,
+    });
+    res.send(archivo.buffer);
+  }
+
+  @Post('importar')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  importar(@Body() dto: ImportarAplicacionesDto) {
+    return this.service.importarAplicaciones(dto);
   }
 
   @Get(':id')

@@ -44,6 +44,11 @@ export class PlataformaAplicacionesRepository {
     return this.prisma.aplicacion.findUnique({ where: { nombre } });
   }
 
+  /** Catálogo completo para exportar a Excel — sin paginar, mismo criterio que `valoresStackTecnicoUnicos` (catálogo chico de un solo dueño). */
+  exportarDatos() {
+    return this.prisma.aplicacion.findMany({ orderBy: { nombre: 'asc' } });
+  }
+
   crearAplicacion(data: { nombre: string; descripcion?: string; repositorioUrl?: string; stackTecnico?: string[] }) {
     return this.prisma.aplicacion.create({ data });
   }
