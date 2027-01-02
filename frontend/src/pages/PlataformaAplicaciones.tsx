@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { platformApiClient } from '../lib/platform-api-client';
 import { Button } from '../components/atoms/Button/Button';
 import { Badge } from '../components/atoms/Badge/Badge';
 import { Card } from '../components/atoms/Card/Card';
+import { Modal } from '../components/molecules/Modal/Modal';
 import { SearchInput } from '../components/molecules/SearchInput/SearchInput';
 import { Paginacion } from '../components/molecules/Paginacion/Paginacion';
+import { ImportarAplicacionesModal } from '../components/organisms/ImportarAplicacionesModal/ImportarAplicacionesModal';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { descargarBlob } from '../lib/descargar-archivo';
 import { PaginaResultado } from '../types/pagina-resultado';
 
 interface CambioResumen {
@@ -28,8 +31,11 @@ interface AplicacionRow {
 
 export function PlataformaAplicaciones() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [busqueda, setBusqueda] = useState('');
   const [pagina, setPagina] = useState(1);
+  const [modalImportarAbierto, setModalImportarAbierto] = useState(false);
+  const [exportando, setExportando] = useState(false);
   const busquedaDebounced = useDebouncedValue(busqueda);
 
   const { data: aplicaciones } = useQuery({
@@ -42,11 +48,29 @@ export function PlataformaAplicaciones() {
       ).data,
   });
 
+  async function exportarExcel() {
+    setExportando(true);
+    try {
+      const respuesta = await platformApiClient.get('/platform/aplicaciones/exportar', { responseType: 'blob' });
+      descargarBlob(respuesta.data, 'aplicaciones.xlsx');
+    } finally {
+      setExportando(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Aplicaciones</h1>
-        <Button onClick={() => navigate('/plataforma/aplicaciones/nuevo')}>Nueva aplicación</Button>
+        <div className="flex gap-2">
+          <Button variante="secundario" disabled={exportando} onClick={exportarExcel}>
+            {exportando ? 'Generando…' : 'Exportar Excel'}
+          </Button>
+          <Button variante="secundario" onClick={() => setModalImportarAbierto(true)}>
+            Importar Excel
+          </Button>
+          <Button onClick={() => navigate('/plataforma/aplicaciones/nuevo')}>Nueva aplicación</Button>
+        </div>
       </div>
 
       <Card
@@ -131,6 +155,14 @@ export function PlataformaAplicaciones() {
           </div>
         )}
       </Card>
+
+      {modalImportarAbierto && (
+        <Modal titulo="Importar aplicaciones" ancho="xl" onClose={() => setModalImportarAbierto(false)}>
+          <ImportarAplicacionesModal
+            onImportado={() => queryClient.invalidateQueries({ queryKey: ['platform-aplicaciones'] })}
+          />
+        </Modal>
+      )}
     </div>
   );
 }
