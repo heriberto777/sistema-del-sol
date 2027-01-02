@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { EstadoVerificacionConexion } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { AristaVinculo } from './cascada-vinculos.util';
 
 @Injectable()
 export class PlataformaAplicacionesRepository {
@@ -31,12 +33,20 @@ export class PlataformaAplicacionesRepository {
         conexiones: { orderBy: { nombre: 'asc' } },
         objetosBd: { orderBy: { nombre: 'asc' } },
         documentos: { orderBy: { createdAt: 'desc' } },
+        vinculosComoOrigen: { include: { destino: { select: { id: true, nombre: true } } }, orderBy: { createdAt: 'asc' } },
+        vinculosComoDestino: { include: { origen: { select: { id: true, nombre: true } } }, orderBy: { createdAt: 'asc' } },
+        cambios: { select: { createdAt: true } },
       },
     });
   }
 
   buscarAplicacionPorNombre(nombre: string) {
     return this.prisma.aplicacion.findUnique({ where: { nombre } });
+  }
+
+  /** Catálogo completo para exportar a Excel — sin paginar, mismo criterio que `valoresStackTecnicoUnicos` (catálogo chico de un solo dueño). */
+  exportarDatos() {
+    return this.prisma.aplicacion.findMany({ orderBy: { nombre: 'asc' } });
   }
 
   crearAplicacion(data: { nombre: string; descripcion?: string; repositorioUrl?: string; stackTecnico?: string[] }) {
@@ -107,6 +117,18 @@ export class PlataformaAplicacionesRepository {
 
   eliminarConexion(id: string) {
     return this.prisma.aplicacionConexion.delete({ where: { id } });
+  }
+
+  /**
+   * La fecha la fija siempre aquí (new Date()), nunca recibida como
+   * parámetro — para que no se pueda registrar una fecha de verificación
+   * falseada desde una capa superior.
+   */
+  actualizarVerificacionConexion(id: string, data: { estado: EstadoVerificacionConexion; nota: string | null }) {
+    return this.prisma.aplicacionConexion.update({
+      where: { id },
+      data: { ultimaVerificacionEstado: data.estado, ultimaVerificacionNota: data.nota, ultimaVerificacionFecha: new Date() },
+    });
   }
 
   // ---------- ObjetoBd ----------
@@ -182,5 +204,48 @@ export class PlataformaAplicacionesRepository {
       }),
       this.prisma.aplicacionCambio.count({ where }),
     ]);
+  }
+
+  // ---------- Vinculo ----------
+
+  crearOActualizarVinculo(origenId: string, destinoId: string, nota: string | null) {
+    return this.prisma.aplicacionVinculo.upsert({
+      where: { origenId_destinoId: { origenId, destinoId } },
+      update: { nota },
+      create: { origenId, destinoId, nota },
+    });
+  }
+
+  buscarVinculoPorId(id: string) {
+    return this.prisma.aplicacionVinculo.findUnique({ where: { id } });
+  }
+
+  actualizarNotaVinculo(id: string, nota: string | null) {
+    return this.prisma.aplicacionVinculo.update({ where: { id }, data: { nota } });
+  }
+
+  eliminarVinculo(id: string) {
+    return this.prisma.aplicacionVinculo.delete({ where: { id } });
+  }
+
+  /**
+   * TODO el catálogo de vínculos, con nombres ya resueltos — volumen chico
+   * (catálogo de un solo dueño), traer todo y calcular la cascada en
+   * memoria es más simple que una CTE recursiva de Postgres.
+   */
+  async listarTodosLosVinculos(): Promise<AristaVinculo[]> {
+    const filas = await this.prisma.aplicacionVinculo.findMany({
+      include: {
+        origen: { select: { nombre: true } },
+        destino: { select: { nombre: true } },
+      },
+    });
+    return filas.map((fila) => ({
+      origenId: fila.origenId,
+      destinoId: fila.destinoId,
+      origenNombre: fila.origen.nombre,
+      destinoNombre: fila.destino.nombre,
+      nota: fila.nota,
+    }));
   }
 }

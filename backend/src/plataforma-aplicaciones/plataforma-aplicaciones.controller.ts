@@ -1,8 +1,10 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Response } from 'express';
 import { PlataformaAplicacionesService } from './plataforma-aplicaciones.service';
 import { CrearAplicacionDto } from './dto/crear-aplicacion.dto';
 import { ActualizarAplicacionDto } from './dto/actualizar-aplicacion.dto';
+import { ImportarAplicacionesDto } from './dto/importar-aplicaciones.dto';
 import { CrearConexionDto } from './dto/crear-conexion.dto';
 import { ActualizarConexionDto } from './dto/actualizar-conexion.dto';
 import { CrearObjetoBdDto } from './dto/crear-objeto-bd.dto';
@@ -10,6 +12,8 @@ import { ActualizarObjetoBdDto } from './dto/actualizar-objeto-bd.dto';
 import { CrearDocumentoDto } from './dto/crear-documento.dto';
 import { ActualizarDocumentoDto } from './dto/actualizar-documento.dto';
 import { RegistrarCambioDto } from './dto/registrar-cambio.dto';
+import { CrearVinculoDto } from './dto/crear-vinculo.dto';
+import { ActualizarVinculoDto } from './dto/actualizar-vinculo.dto';
 import { ListadoQueryDto } from '../common/dto/listado-query.dto';
 import { Public } from '../common/decorators/public.decorator';
 import { PlatformPermissions } from '../common/decorators/platform-permissions.decorator';
@@ -41,6 +45,38 @@ export class PlataformaAplicacionesController {
   @PlatformPermissions('platform.aplicaciones.ver')
   obtenerValoresStackTecnico() {
     return this.service.obtenerValoresStackTecnico();
+  }
+
+  // Antes de ':id' por el mismo motivo que 'valores-stack-tecnico' arriba.
+  @Get('exportar')
+  @PlatformPermissions('platform.aplicaciones.ver')
+  async exportar(@Res() res: Response) {
+    const archivo = await this.service.exportarAplicaciones();
+    res.set({
+      'Content-Type': archivo.mimeType,
+      'Content-Disposition': `attachment; filename="${archivo.nombreArchivo}"`,
+      'Content-Length': archivo.buffer.length,
+    });
+    res.send(archivo.buffer);
+  }
+
+  // Antes de ':id' por el mismo motivo que 'valores-stack-tecnico' arriba.
+  @Get('plantilla')
+  @PlatformPermissions('platform.aplicaciones.ver')
+  async plantilla(@Res() res: Response) {
+    const archivo = await this.service.plantillaAplicaciones();
+    res.set({
+      'Content-Type': archivo.mimeType,
+      'Content-Disposition': `attachment; filename="${archivo.nombreArchivo}"`,
+      'Content-Length': archivo.buffer.length,
+    });
+    res.send(archivo.buffer);
+  }
+
+  @Post('importar')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  importar(@Body() dto: ImportarAplicacionesDto) {
+    return this.service.importarAplicaciones(dto);
   }
 
   @Get(':id')
@@ -79,6 +115,20 @@ export class PlataformaAplicacionesController {
   @PlatformPermissions('platform.aplicaciones.gestionar')
   eliminarConexion(@Param('id') id: string, @Param('conexionId') conexionId: string) {
     return this.service.eliminarConexion(id, conexionId);
+  }
+
+  @Post(':id/conexiones/:conexionId/verificar')
+  @HttpCode(200)
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  verificarConexion(@Param('id') id: string, @Param('conexionId') conexionId: string) {
+    return this.service.verificarConexion(id, conexionId);
+  }
+
+  @Post(':id/conexiones/:conexionId/verificar-manual')
+  @HttpCode(200)
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  marcarConexionVerificadaManual(@Param('id') id: string, @Param('conexionId') conexionId: string) {
+    return this.service.marcarConexionVerificadaManual(id, conexionId);
   }
 
   // ---------- Objetos de BD ----------
@@ -133,5 +183,31 @@ export class PlataformaAplicacionesController {
   @PlatformPermissions('platform.aplicaciones.gestionar')
   registrarCambio(@Param('id') id: string, @Body() dto: RegistrarCambioDto) {
     return this.service.registrarCambio(id, dto);
+  }
+
+  // ---------- Vínculos app-a-app ----------
+
+  @Post(':id/vinculos')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  crearVinculo(@Param('id') id: string, @Body() dto: CrearVinculoDto) {
+    return this.service.crearVinculo(id, dto);
+  }
+
+  @Patch(':id/vinculos/:vinculoId')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  actualizarVinculo(@Param('id') id: string, @Param('vinculoId') vinculoId: string, @Body() dto: ActualizarVinculoDto) {
+    return this.service.actualizarVinculo(id, vinculoId, dto);
+  }
+
+  @Delete(':id/vinculos/:vinculoId')
+  @PlatformPermissions('platform.aplicaciones.gestionar')
+  eliminarVinculo(@Param('id') id: string, @Param('vinculoId') vinculoId: string) {
+    return this.service.eliminarVinculo(id, vinculoId);
+  }
+
+  @Get(':id/cascada')
+  @PlatformPermissions('platform.aplicaciones.ver')
+  obtenerCascada(@Param('id') id: string) {
+    return this.service.obtenerCascada(id);
   }
 }

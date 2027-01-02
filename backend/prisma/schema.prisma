@@ -6146,7 +6146,40 @@ model Aplicacion {
   documentos  AplicacionDocumento[]
   cambios     AplicacionCambio[]
 
+  vinculosComoOrigen  AplicacionVinculo[] @relation("AplicacionVinculoOrigen")
+  vinculosComoDestino AplicacionVinculo[] @relation("AplicacionVinculoDestino")
+
   @@map("aplicaciones")
+}
+
+/// "A depende de B" entre dos aplicaciones ya catalogadas (nunca un destino
+/// externo en texto libre, ver spec aplicaciones-vinculo-app-a-app). Grafo de
+/// estado vivo, no bitácora — a diferencia de AplicacionCambio, no preserva
+/// nombre histórico tras un borrado: onDelete Cascade en ambos extremos.
+model AplicacionVinculo {
+  id        String   @id @default(uuid())
+  origenId  String
+  destinoId String
+  nota      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  origen  Aplicacion @relation("AplicacionVinculoOrigen", fields: [origenId], references: [id], onDelete: Cascade)
+  destino Aplicacion @relation("AplicacionVinculoDestino", fields: [destinoId], references: [id], onDelete: Cascade)
+
+  @@unique([origenId, destinoId])
+  @@map("aplicacion_vinculos")
+}
+
+/// Estado computado por el propio backend (no una clasificación que el
+/// usuario elige) tras intentar un health check de red — conjunto cerrado
+/// y estable por diseño, no sujeto al principio 1.4 (que aplica a campos de
+/// clasificación abierta del mundo real, ver comentario sobre Aplicacion).
+enum EstadoVerificacionConexion {
+  SIN_VERIFICAR
+  OK
+  FALLO
+  MANUAL
 }
 
 model AplicacionConexion {
@@ -6162,6 +6195,14 @@ model AplicacionConexion {
   activo          Boolean    @default(true)
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
+
+  // Health check a pedido (aplicaciones-healthcheck-conexiones): nunca
+  // automático en segundo plano, nunca usa un secreto real — solo alcance
+  // de red básico. ultimaVerificacionFecha la fija siempre el repositorio,
+  // nunca un valor recibido del cliente.
+  ultimaVerificacionFecha  DateTime?
+  ultimaVerificacionEstado EstadoVerificacionConexion @default(SIN_VERIFICAR)
+  ultimaVerificacionNota   String?
 
   // nullable a propósito: borrar esta conexión no borra su rastro en un
   // cambio ya registrado — ver AplicacionCambioConexion.nombreConexionSnapshot

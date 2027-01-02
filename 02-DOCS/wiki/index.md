@@ -70,6 +70,23 @@ de hoy.
 | [Plan técnico: registro-aplicaciones](sdd/plans/registro-aplicaciones.md) | Arquitectura, contratos, tareas T001-T014 | 2026-12-31 | — |
 | [Analyze (gate pre-implement): registro-aplicaciones](sdd/analysis/registro-aplicaciones.md) | Cruce constitución↔spec↔plan↔tasks en verde | 2026-12-31 | — |
 | [Progress + decision queue: registro-aplicaciones](sdd/progress/registro-aplicaciones.md) | Bitácora append-only de implementación, T001-T014 cerradas | 2026-12-31 | — |
+| [Spec: Stack técnico de Aplicacion como lista buscable/creable](sdd/specs/aplicaciones-stack-tecnico.md) | Approved — PR #10 mergeado | 2027-01-01 | — |
+| [Spec: Health check de conexiones de Aplicacion](sdd/specs/aplicaciones-healthcheck-conexiones.md) | Approved — 1/4 del backlog de mejoras de Aplicaciones, implementado (T001-T008) | 2027-01-01 | — |
+| [Plan técnico: aplicaciones-healthcheck-conexiones](sdd/plans/aplicaciones-healthcheck-conexiones.md) | Arquitectura, contratos, tareas T001-T008 | 2027-01-01 | — |
+| [Analyze (gate pre-implement): aplicaciones-healthcheck-conexiones](sdd/analysis/aplicaciones-healthcheck-conexiones.md) | GATE: PASS, 0 hallazgos | 2027-01-01 | — |
+| [Progress: aplicaciones-healthcheck-conexiones](sdd/progress/aplicaciones-healthcheck-conexiones.md) | T001-T008 cerradas, verificado en vivo en navegador | 2027-01-01 | — |
+| [Spec: Vínculo app-a-app de Aplicacion](sdd/specs/aplicaciones-vinculo-app-a-app.md) | Approved — 2/4 del backlog de mejoras de Aplicaciones, implementado (T001-T008) | 2027-01-01 | — |
+| [Plan técnico: aplicaciones-vinculo-app-a-app](sdd/plans/aplicaciones-vinculo-app-a-app.md) | Arquitectura, contratos, tareas T001-T008 | 2027-01-01 | — |
+| [Analyze (gate pre-implement): aplicaciones-vinculo-app-a-app](sdd/analysis/aplicaciones-vinculo-app-a-app.md) | GATE: PASS, 0 hallazgos | 2027-01-01 | — |
+| [Progress: aplicaciones-vinculo-app-a-app](sdd/progress/aplicaciones-vinculo-app-a-app.md) | T001-T008 cerradas, verificado en vivo en navegador | 2027-01-01 | — |
+| [Spec: Alertas de documentación vencida de Aplicacion](sdd/specs/aplicaciones-documentacion-vencida.md) | Approved — 3/4 del backlog de mejoras de Aplicaciones — implementado (T001-T006) | 2027-01-01 | — |
+| [Plan técnico: aplicaciones-documentacion-vencida](sdd/plans/aplicaciones-documentacion-vencida.md) | Arquitectura, contratos, tareas T001-T006, sin migración Prisma | 2027-01-01 | — |
+| [Analyze (gate pre-implement): aplicaciones-documentacion-vencida](sdd/analysis/aplicaciones-documentacion-vencida.md) | GATE: PASS, 0 hallazgos | 2027-01-01 | — |
+| [Progress: aplicaciones-documentacion-vencida](sdd/progress/aplicaciones-documentacion-vencida.md) | T001-T006 completos, implementado y verificado en navegador | 2027-01-01 | — |
+| [Spec: Exportar/Importar el catálogo de Aplicaciones vía Excel](sdd/specs/aplicaciones-importar-exportar-excel.md) | Approved — 4/4 del backlog de mejoras de Aplicaciones, implementado (T001-T010) | 2027-01-02 | — |
+| [Plan técnico: aplicaciones-importar-exportar-excel](sdd/plans/aplicaciones-importar-exportar-excel.md) | Arquitectura, contratos, tareas T001-T010, sin migración Prisma | 2027-01-02 | — |
+| [Analyze (gate pre-implement): aplicaciones-importar-exportar-excel](sdd/analysis/aplicaciones-importar-exportar-excel.md) | GATE: PASS, 0 hallazgos | 2027-01-02 | — |
+| [Progress: aplicaciones-importar-exportar-excel](sdd/progress/aplicaciones-importar-exportar-excel.md) | T001-T010 completos — backlog de Aplicaciones 4/4 terminado; bug real de React corregido | 2027-01-02 | — |
 
 > **Score**: composite quality score (inbound links, source count, cited count,
 > freshness; minus conflicts and orphan penalty). Regenerated on every

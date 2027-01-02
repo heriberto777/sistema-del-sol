@@ -216,3 +216,95 @@ incluir filas de otras aplicaciones, reales o de otro test).
 contrato) — el test original asumía incorrectamente un entorno aislado que no existe en este
 proyecto (no hay DB de test separada). Verificado reinsertando la misma fila ajena del
 reviewer tras el fix: los 15 tests siguen en verde.
+
+## 2027-01-01 — aplicaciones-healthcheck-conexiones: código HTTP de las rutas de verificación
+
+**Contexto:** el plan documentó 200 para `POST .../verificar` y `.../verificar-manual`, pero
+Nest responde 201 por defecto en cualquier `@Post()` sin decorador explícito.
+
+**Decisión:** `@HttpCode(200)` explícito en ambas rutas.
+
+**Por qué:** son acciones sobre un recurso existente (re-evaluar o marcar un estado), no la
+creación de uno nuevo — 200 es semánticamente correcto y coincide con lo ya documentado en
+el plan (§3 Interfaces & contracts) antes de escribir el controller.
+
+## 2027-01-01 — aplicaciones-healthcheck-conexiones: bloque e2e autocontenido
+
+**Contexto:** el `describe` compartido existente en `plataforma-aplicaciones.e2e-spec.ts`
+("camino completo...") borra su propia conexión y aplicación a mitad de su propio flujo
+(para probar que el historial conserva el nombre pese al borrado) — reutilizar esos IDs
+en los tests nuevos los habría dejado corriendo contra datos ya eliminados según el orden
+de ejecución.
+
+**Decisión:** bloque `describe('health check de conexiones', ...)` separado, con su propia
+aplicación y su propio servidor HTTP local efímero (`127.0.0.1:0`), sin tocar el flujo
+compartido anterior.
+
+**Por qué:** aísla el nuevo caso de cualquier acoplamiento de orden con el describe vecino
+y deja clara la intención (6 ACs de esta sola feature) sin forzar al lector a rastrear
+cuándo la conexión compartida ya fue borrada.
+
+## 2027-01-01 — aplicaciones-vinculo-app-a-app: cascada transitiva, no un solo salto
+
+**Contexto:** la spec inicial (un solo salto directo) no entregaba el objetivo real del
+usuario ("ver impacto en cascada") — A→B→C implica que tocar C debería advertir sobre A
+también, no solo sobre B.
+
+**Decisión:** `calcularCascada` (`cascada-vinculos.util.ts`) calcula la cadena completa vía
+BFS sobre todos los vínculos del catálogo, con un `visitados` global para seguridad ante
+ciclos (A↔B real, permitido) y saltos mínimos garantizados por el orden BFS.
+
+**Opciones consideradas:** (a) un solo salto directo, (b) cadena completa transitiva.
+
+**Por qué:** confirmado explícitamente por el usuario vía `AskUserQuestion` durante
+`specify` ("Cadena completa (recomendado)"), tras objetar que un solo salto no cumplía el
+objetivo declarado.
+
+## 2027-01-01 — aplicaciones-vinculo-app-a-app: destino siempre del catálogo, nunca texto libre
+
+**Contexto:** un vínculo podría apuntar a un sistema externo que nunca estará catalogado
+aquí (ej. "depende de Stripe").
+
+**Decisión:** `destinoId` es siempre una FK a `Aplicacion` ya existente en el catálogo; sin
+campo de texto libre para destinos externos.
+
+**Por qué:** confirmado explícitamente por el usuario vía `AskUserQuestion` durante
+`specify` ("Solo catálogo (recomendado)"); las dependencias a proveedores externos ya se
+documentan en `01-TOOLS/`, no hace falta duplicar ese dato aquí.
+
+## 2027-01-01 — aplicaciones-documentacion-vencida: aritmética de meses en UTC, no en hora local
+
+**Contexto:** `documento-desactualizado.util.spec.ts` falló en el primer `pnpm jest` con
+el caso "borde exacto" — `Date.prototype.setMonth()`/`getMonth()` operan en la hora LOCAL
+del proceso, no en UTC. Este entorno corre en `America/La_Paz` (UTC-4); un `documentoUpdatedAt`
+de Prisma es un instante UTC, así que sumarle/restarle meses con los métodos locales
+puede desplazar el resultado un día completo (o más, cerca de un cambio de mes) según la
+zona horaria del proceso que ejecuta el backend.
+
+**Decisión:** `documento-desactualizado.util.ts` usa `getUTCMonth()`/`setUTCMonth()` para
+calcular el límite de 6 meses, nunca los equivalentes en hora local.
+
+**Por qué:** el backend puede correr en cualquier zona horaria (este entorno ya prueba
+que no es UTC) — la aritmética de fechas sobre un instante debe ser determinista sin
+importar dónde corra el proceso. Bug real, encontrado por el propio test antes de
+comitear, no una corrección cosmética.
+
+## 2027-01-02 — aplicaciones-importar-exportar-excel: diferir invalidateQueries tras importar
+
+**Contexto:** verificación manual en navegador (T009) reprodujo un crash real
+("Failed to execute 'removeChild' on 'Node'") al confirmar una importación — el
+backend respondía 201 correctamente (confirmado vía el catálogo creado pese al
+crash), pero `ImportarAplicacionesModal.onSuccess` invalidaba `['platform-aplicaciones']`
+en el mismo tick que `setResumen(data)`, que swapea el subárbol del modal (tabla de
+preview → badges de resumen) justo cuando la tabla del listado, fuera del modal, pasa
+de vacía a poblada por la misma invalidación — doble swap de subárbol en el mismo tick.
+
+**Decisión:** diferir `onImportado()` en un `setTimeout(..., 0)` separado, después de
+`setResumen(data)`.
+
+**Por qué:** mismo patrón ya documentado en `docs/ARCHITECTURE.md` → "Auditoría UX:
+modal → página" (bug recurrente de este proyecto: invalidar una query en el mismo
+tick que un cambio de subárbol rompe el commit de React). `ImportarClientesModal`/
+`ImportarProductosModal`/`ImportarGastosMenoresModal` (precedentes ya en producción)
+tienen el mismo `onSuccess` sin diferir — mismo riesgo latente, fuera de alcance de
+este ítem arreglarlos, pero vale la pena una auditoría propia si vuelve a aparecer.
