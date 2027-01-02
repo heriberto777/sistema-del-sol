@@ -83,6 +83,9 @@ de hoy.
 | [Plan técnico: aplicaciones-documentacion-vencida](sdd/plans/aplicaciones-documentacion-vencida.md) | Arquitectura, contratos, tareas T001-T006, sin migración Prisma | 2027-01-01 | — |
 | [Analyze (gate pre-implement): aplicaciones-documentacion-vencida](sdd/analysis/aplicaciones-documentacion-vencida.md) | GATE: PASS, 0 hallazgos | 2027-01-01 | — |
 | [Progress: aplicaciones-documentacion-vencida](sdd/progress/aplicaciones-documentacion-vencida.md) | T001-T006 completos, implementado y verificado en navegador | 2027-01-01 | — |
+| [Spec: Exportar/Importar el catálogo de Aplicaciones vía Excel](sdd/specs/aplicaciones-importar-exportar-excel.md) | Approved — 4/4 del backlog de mejoras de Aplicaciones | 2027-01-02 | — |
+| [Plan técnico: aplicaciones-importar-exportar-excel](sdd/plans/aplicaciones-importar-exportar-excel.md) | Arquitectura, contratos, tareas T001-T010, sin migración Prisma | 2027-01-02 | — |
+| [Analyze (gate pre-implement): aplicaciones-importar-exportar-excel](sdd/analysis/aplicaciones-importar-exportar-excel.md) | GATE: PASS, 0 hallazgos | 2027-01-02 | — |
 
 > **Score**: composite quality score (inbound links, source count, cited count,
 > freshness; minus conflicts and orphan penalty). Regenerated on every
